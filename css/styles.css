@@ -1702,12 +1702,12 @@ img {
    ========================================================================== */
 .sb-col-headers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  width: 300px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  width: 224px;
   flex-shrink: 0;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: var(--ink-muted);
   letter-spacing: 0.01em;
@@ -1803,7 +1803,7 @@ img {
 
 .sb-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 224px;
   align-items: center;
   gap: 14px;
 }
@@ -1895,9 +1895,9 @@ img {
 /* 8xbet 3-Column Odds Matrix */
 .sb-odds-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  width: 300px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  width: 224px;
   flex-shrink: 0;
 }
 
@@ -2441,9 +2441,9 @@ body {
   }
 
   .sb-col-headers {
-    width: 210px;
-    gap: 4px;
-    font-size: 0.64rem;
+    width: 172px;
+    gap: 6px;
+    font-size: 0.68rem;
   }
 
   .sb-match-row {
@@ -2466,8 +2466,8 @@ body {
   }
 
   .sb-main-grid {
-    grid-template-columns: minmax(0, 1fr) 210px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 172px;
+    gap: 10px;
   }
 
   .sb-teams-col {
@@ -2475,17 +2475,17 @@ body {
   }
 
   .sb-team-ident {
-    gap: 6px;
+    gap: 7px;
   }
 
   .sb-team-logo,
   .sb-team-logo-fb {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 
   .sb-team-name {
-    font-size: 0.82rem;
+    font-size: 0.86rem;
   }
 
   .sb-score-num {
@@ -2493,13 +2493,13 @@ body {
   }
 
   .sb-draw-meta {
-    padding-left: 24px;
+    padding-left: 27px;
     font-size: 0.68rem;
   }
 
   .sb-odds-grid {
-    width: 210px;
-    gap: 4px;
+    width: 172px;
+    gap: 6px;
   }
 
   .sb-odds-col {
@@ -2799,32 +2799,33 @@ body {
     display: none;
   }
   .sb-col-headers {
-    width: 192px;
-    font-size: 0.61rem;
+    width: 158px;
+    font-size: 0.66rem;
   }
   .sb-main-grid {
-    grid-template-columns: minmax(0, 1fr) 192px;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 158px;
+    gap: 8px;
   }
   .sb-odds-grid {
-    width: 192px;
-    gap: 3px;
+    width: 158px;
+    gap: 5px;
   }
   .sb-team-logo,
   .sb-team-logo-fb {
-    display: none;
+    width: 18px;
+    height: 18px;
   }
   .sb-draw-meta {
-    padding-left: 0;
+    padding-left: 25px;
   }
   .sb-team-name {
-    font-size: 0.8rem;
+    font-size: 0.83rem;
   }
   .odd-price {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
   }
   .odd-line {
-    font-size: 0.6rem;
+    font-size: 0.64rem;
   }
 }
 

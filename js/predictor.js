@@ -174,6 +174,107 @@ window.WH_PREDICTOR = (() => {
     return { over: over / active, under: under / active };
   }
 
+  function buildScoreMatrix(lambdaHome, lambdaAway) {
+    const matrix = [];
+    let totalProb = 0;
+    for (let i = 0; i <= 6; i++) {
+      matrix[i] = [];
+      for (let j = 0; j <= 6; j++) {
+        const p =
+          poisson(i, lambdaHome) *
+          poisson(j, lambdaAway) *
+          dcTau(i, j, lambdaHome, lambdaAway);
+        matrix[i][j] = p;
+        totalProb += p;
+      }
+    }
+    for (let i = 0; i <= 6; i++) {
+      for (let j = 0; j <= 6; j++) {
+        matrix[i][j] /= totalProb;
+      }
+    }
+    return matrix;
+  }
+
+  // Invert de-vigged bookmaker 1X2 & O/U odds into market-implied (lambdaH, lambdaA)
+  // so US .5-only sportsbooks (DraftKings) convert accurately into balanced Asian quarter-lines
+  function solveMarketLambdas(bookmakerOdds) {
+    if (!bookmakerOdds) return null;
+    const hMl = Number(bookmakerOdds.homeMl);
+    const dMl = Number(bookmakerOdds.drawMl);
+    const aMl = Number(bookmakerOdds.awayMl);
+    const has1x2 = hMl > 1.01 && dMl > 1.01 && aMl > 1.01;
+
+    const ouLine = Number(bookmakerOdds.overUnder);
+    const oOdd = Number(bookmakerOdds.overOdds);
+    const uOdd = Number(bookmakerOdds.underOdds);
+    const hasOu = Number.isFinite(ouLine) && ouLine > 0.5 && oOdd > 1.01 && uOdd > 1.01;
+
+    if (!has1x2 && !hasOu) return null;
+
+    let targetOver = 0.5;
+    let targetOuLine = hasOu ? ouLine : 2.5;
+    if (hasOu) {
+      const po = 1 / oOdd;
+      const pu = 1 / uOdd;
+      targetOver = po / (po + pu);
+    }
+
+    let targetHomeShare = 0.5;
+    if (has1x2) {
+      const ph = 1 / hMl;
+      const pd = 1 / dMl;
+      const pa = 1 / aMl;
+      const sum = ph + pd + pa;
+      const mH = ph / sum;
+      const mA = pa / sum;
+      targetHomeShare = mH / (mH + mA);
+    }
+
+    // 1. Solve total expected goals mu = lambdaH + lambdaA matching targetOver at targetOuLine
+    let loMu = 0.9;
+    let hiMu = 5.6;
+    let share = targetHomeShare;
+    for (let outer = 0; outer < 3; outer++) {
+      loMu = 0.9;
+      hiMu = 5.6;
+      for (let it = 0; it < 18; it++) {
+        const mid = (loMu + hiMu) / 2;
+        const m = buildScoreMatrix(mid * share, mid * (1 - share));
+        const ev = evalOverUnder(m, targetOuLine);
+        if (ev.over < targetOver) loMu = mid;
+        else hiMu = mid;
+      }
+      const mu = (loMu + hiMu) / 2;
+
+      // 2. Solve share = lambdaH / mu matching targetHomeShare = P(H) / (P(H) + P(A))
+      let loS = 0.12;
+      let hiS = 0.88;
+      for (let it = 0; it < 18; it++) {
+        const midS = (loS + hiS) / 2;
+        const m = buildScoreMatrix(mu * midS, mu * (1 - midS));
+        let pH = 0;
+        let pA = 0;
+        for (let i = 0; i <= 6; i++) {
+          for (let j = 0; j <= 6; j++) {
+            if (i > j) pH += m[i][j];
+            else if (j > i) pA += m[i][j];
+          }
+        }
+        const curShare = pH / (pH + pA || 1);
+        if (curShare < targetHomeShare) loS = midS;
+        else hiS = midS;
+      }
+      share = (loS + hiS) / 2;
+    }
+
+    const finalMu = (loMu + hiMu) / 2;
+    return {
+      lambdaHome: Math.min(4.2, Math.max(0.25, finalMu * share)),
+      lambdaAway: Math.min(4.0, Math.max(0.25, finalMu * (1 - share))),
+    };
+  }
+
   /**
    * Predict a match using SoccerData live league analytics + standings + optional bookmaker odds.
    */
@@ -198,7 +299,14 @@ window.WH_PREDICTOR = (() => {
     const avgPerTeam = leagueAvgGoals / 2;
     const homeAdvFactor =
       analytics?.summary?.homeWinPct && analytics?.summary?.awayWinPct
-        ? 1 + Math.min(0.22, Math.max(0.06, (analytics.summary.homeWinPct - analytics.summary.awayWinPct) / 140))
+        ? 1 +
+          Math.min(
+            0.22,
+            Math.max(
+              0.06,
+              (analytics.summary.homeWinPct - analytics.summary.awayWinPct) / 140
+            )
+          )
         : 1.12;
 
     const getRate = (aTeam, sRow, isHomeSide) => {
@@ -210,7 +318,6 @@ window.WH_PREDICTOR = (() => {
         const actualGf = aTeam.gf / aTeam.mp;
         const actualGa = aTeam.ga / aTeam.mp;
 
-        // Blend Home/Away split if available
         let splitGf = actualGf;
         let splitGa = actualGa;
         const split = isHomeSide ? aTeam.home : aTeam.away;
@@ -234,7 +341,6 @@ window.WH_PREDICTOR = (() => {
         def = sRow.ga / sRow.played;
       }
 
-      // Shrink gently toward league mean to avoid extreme small-sample artifacts
       const mp = aTeam?.mp || sRow?.played || 0;
       const shrink = Math.min(1, mp / 10);
       atk = atk * (0.25 + 0.75 * shrink) + avgPerTeam * (0.75 * (1 - shrink));
@@ -246,17 +352,28 @@ window.WH_PREDICTOR = (() => {
     const hRate = getRate(hA, hS, true);
     const aRate = getRate(aA, aS, false);
 
-    // Recent 5-match form momentum adjustment (±8%)
+    // Recent 5-match form momentum adjustment (±7%)
     const hFormStr = hA?.recentForm || hS?.form || homeForm || "";
     const aFormStr = aA?.recentForm || aS?.form || awayForm || "";
     const hMomentum = 1 + (formPointsScore(hFormStr) - 0.5) * 0.14;
     const aMomentum = 1 + (formPointsScore(aFormStr) - 0.5) * 0.14;
 
-    // Expected Goals (lambda)
-    let lambdaHome = (hRate.atk / avgPerTeam) * (aRate.def / avgPerTeam) * avgPerTeam * homeAdvFactor * hMomentum;
-    let lambdaAway = (aRate.atk / avgPerTeam) * (hRate.def / avgPerTeam) * avgPerTeam * (2 - homeAdvFactor) * aMomentum;
+    // Pure statistical model lambdas
+    let lambdaHome =
+      (hRate.atk / avgPerTeam) *
+      (aRate.def / avgPerTeam) *
+      avgPerTeam *
+      homeAdvFactor *
+      hMomentum;
+    let lambdaAway =
+      (aRate.atk / avgPerTeam) *
+      (hRate.def / avgPerTeam) *
+      avgPerTeam *
+      (2 - homeAdvFactor) *
+      aMomentum;
 
-    // If bookmaker 1X2 odds exist, gently calibrate lambda with 25% market consensus
+    // Solve exact market-implied lambdas from bookmaker odds (for accurate Asian quarter-line pricing!)
+    const marketLambdas = solveMarketLambdas(bookmakerOdds);
     let marketProbs = null;
     if (bookmakerOdds?.homeMl && bookmakerOdds?.drawMl && bookmakerOdds?.awayMl) {
       const ih = 1 / Number(bookmakerOdds.homeMl);
@@ -264,34 +381,27 @@ window.WH_PREDICTOR = (() => {
       const ia = 1 / Number(bookmakerOdds.awayMl);
       const sum = ih + id + ia;
       if (sum > 0) {
-        marketProbs = {
-          home: ih / sum,
-          draw: id / sum,
-          away: ia / sum,
-        };
-        const mktDiff = marketProbs.home - marketProbs.away; // -1..1
-        const mktTotal = bookmakerOdds.overUnder ? Number(bookmakerOdds.overUnder) + 0.12 : lambdaHome + lambdaAway;
-        const mktLambdaH = Math.max(0.45, (mktTotal / 2) * (1 + mktDiff * 0.65));
-        const mktLambdaA = Math.max(0.4, (mktTotal / 2) * (1 - mktDiff * 0.65));
-        lambdaHome = lambdaHome * 0.72 + mktLambdaH * 0.28;
-        lambdaAway = lambdaAway * 0.72 + mktLambdaA * 0.28;
+        marketProbs = { home: ih / sum, draw: id / sum, away: ia / sum };
       }
     }
 
-    lambdaHome = Math.min(3.6, Math.max(0.35, lambdaHome));
-    lambdaAway = Math.min(3.3, Math.max(0.3, lambdaAway));
-
-    // Build 7x7 Dixon-Coles adjusted Poisson score matrix
-    const matrix = [];
-    let totalProb = 0;
-    for (let i = 0; i <= 6; i++) {
-      matrix[i] = [];
-      for (let j = 0; j <= 6; j++) {
-        const p = poisson(i, lambdaHome) * poisson(j, lambdaAway) * dcTau(i, j, lambdaHome, lambdaAway);
-        matrix[i][j] = p;
-        totalProb += p;
-      }
+    if (marketLambdas) {
+      // Blend 70% SoccerData statistical xG model + 30% market consensus for AI prediction
+      lambdaHome = lambdaHome * 0.7 + marketLambdas.lambdaHome * 0.3;
+      lambdaAway = lambdaAway * 0.7 + marketLambdas.lambdaAway * 0.3;
     }
+
+    lambdaHome = Math.min(3.8, Math.max(0.35, lambdaHome));
+    lambdaAway = Math.min(3.5, Math.max(0.3, lambdaAway));
+
+    // AI Prediction Matrix (7x7 Dixon-Coles Poisson)
+    const matrix = buildScoreMatrix(lambdaHome, lambdaAway);
+
+    // Odds Pricing Matrix: when live bookmaker odds exist, price Asian quarter-lines from
+    // exact market-calibrated matrix so odds faithfully match Bet365 / Pinnacle / 8xbet Asian lines!
+    const oddsMatrix = marketLambdas
+      ? buildScoreMatrix(marketLambdas.lambdaHome, marketLambdas.lambdaAway)
+      : matrix;
 
     let pHome = 0;
     let pDraw = 0;
@@ -304,7 +414,6 @@ window.WH_PREDICTOR = (() => {
 
     for (let i = 0; i <= 6; i++) {
       for (let j = 0; j <= 6; j++) {
-        matrix[i][j] /= totalProb;
         const p = matrix[i][j];
         if (i > j) pHome += p;
         else if (i === j) pDraw += p;
@@ -327,13 +436,17 @@ window.WH_PREDICTOR = (() => {
     const drawPct = Math.round(pDraw * 100);
     const awayPct = Math.max(1, 100 - homePct - drawPct);
 
-    // Find balanced main Asian Handicap line (closest to 50/50)
-    const candidateAh = [-2.5, -2.25, -2, -1.75, -1.5, -1.25, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5];
+    // Price ALL Asian Handicap quarter-lines from oddsMatrix and pick the balanced main line (~50/50)
+    const candidateAh = [
+      -2.5, -2.25, -2, -1.75, -1.5, -1.25, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5,
+      0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5,
+    ];
     let bestAh = 0;
     let bestAhDist = 99;
     const ahTable = candidateAh.map((line) => {
-      const ev = evalAsianHandicap(matrix, line);
-      const dist = Math.abs(ev.homeWin - 0.5);
+      const mktEv = evalAsianHandicap(oddsMatrix, line);
+      const aiEv = evalAsianHandicap(matrix, line);
+      const dist = Math.abs(mktEv.homeWin - 0.5);
       if (dist < bestAhDist) {
         bestAhDist = dist;
         bestAh = line;
@@ -342,23 +455,28 @@ window.WH_PREDICTOR = (() => {
         line,
         homeLabel: formatSignedAsianLine(line),
         awayLabel: formatSignedAsianLine(line === 0 ? 0 : -line),
-        homeProb: Math.round(ev.homeWin * 100),
-        awayProb: Math.round(ev.awayWin * 100),
-        homeOdd: probToDecimalOdd(ev.homeWin, 1.045),
-        awayOdd: probToDecimalOdd(ev.awayWin, 1.045),
+        homeProb: Math.round(aiEv.homeWin * 100),
+        awayProb: Math.round(aiEv.awayWin * 100),
+        homeOdd: probToDecimalOdd(mktEv.homeWin, 1.045),
+        awayOdd: probToDecimalOdd(mktEv.awayWin, 1.045),
       };
     });
 
     const mainAhIdx = ahTable.findIndex((x) => x.line === bestAh);
-    const altAhLines = ahTable.slice(Math.max(0, mainAhIdx - 2), Math.min(ahTable.length, mainAhIdx + 3));
+    const mainAhObj = ahTable[mainAhIdx] || ahTable[10];
+    const altAhLines = ahTable.slice(
+      Math.max(0, mainAhIdx - 2),
+      Math.min(ahTable.length, mainAhIdx + 3)
+    );
 
-    // Find balanced main Over/Under line
-    const candidateOu = [1.5, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5];
+    // Price ALL Asian Over/Under quarter-lines from oddsMatrix and pick the balanced main line (~50/50)
+    const candidateOu = [1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75];
     let bestOu = 2.5;
     let bestOuDist = 99;
     const ouTable = candidateOu.map((line) => {
-      const ev = evalOverUnder(matrix, line);
-      const dist = Math.abs(ev.over - 0.5);
+      const mktEv = evalOverUnder(oddsMatrix, line);
+      const aiEv = evalOverUnder(matrix, line);
+      const dist = Math.abs(mktEv.over - 0.5);
       if (dist < bestOuDist) {
         bestOuDist = dist;
         bestOu = line;
@@ -366,44 +484,70 @@ window.WH_PREDICTOR = (() => {
       return {
         line,
         label: formatAsianLine(line),
-        overProb: Math.round(ev.over * 100),
-        underProb: Math.round(ev.under * 100),
-        overOdd: probToDecimalOdd(ev.over, 1.045),
-        underOdd: probToDecimalOdd(ev.under, 1.045),
+        overProb: Math.round(aiEv.over * 100),
+        underProb: Math.round(aiEv.under * 100),
+        overOdd: probToDecimalOdd(mktEv.over, 1.045),
+        underOdd: probToDecimalOdd(mktEv.under, 1.045),
       };
     });
     const mainOuObj = ouTable.find((x) => x.line === bestOu) || ouTable[3];
 
-    // Effective Display Odds (prefer real Bookmaker odds, fill any missing field from AI Fair Odds)
-    const mainAhObj = ahTable[mainAhIdx] || ahTable[10];
-    const effectiveHomeSpread =
-      bookmakerOdds?.homeSpread !== null && bookmakerOdds?.homeSpread !== undefined
-        ? bookmakerOdds.homeSpread
-        : mainAhObj.line;
+    // If bookmaker's own .5 spread is ALREADY balanced (both odds 1.76..2.12), keep it verbatim;
+    // otherwise use the market-calibrated balanced Asian quarter-line (0, 0/0.5, 0.5/1, 1, 1/1.5...)!
+    const bkHomeSp = bookmakerOdds?.homeSpread;
+    const bkHomeSpOdd = Number(bookmakerOdds?.homeSpreadOdds);
+    const bkAwaySpOdd = Number(bookmakerOdds?.awaySpreadOdds);
+    const bkSpreadIsBalanced =
+      bkHomeSp !== null &&
+      bkHomeSp !== undefined &&
+      bkHomeSpOdd >= 1.76 &&
+      bkHomeSpOdd <= 2.12 &&
+      bkAwaySpOdd >= 1.76 &&
+      bkAwaySpOdd <= 2.12;
+
+    const effectiveHomeSpread = bkSpreadIsBalanced ? bkHomeSp : mainAhObj.line;
     const effectiveAwaySpread = effectiveHomeSpread === 0 ? 0 : -effectiveHomeSpread;
+    const effectiveHomeSpreadOdd = bkSpreadIsBalanced
+      ? bookmakerOdds.homeSpreadOdds
+      : mainAhObj.homeOdd;
+    const effectiveAwaySpreadOdd = bkSpreadIsBalanced
+      ? bookmakerOdds.awaySpreadOdds
+      : mainAhObj.awayOdd;
     const effectiveAhEval = evalAsianHandicap(matrix, effectiveHomeSpread);
 
-    const effectiveOu =
-      bookmakerOdds?.overUnder !== null && bookmakerOdds?.overUnder !== undefined
-        ? bookmakerOdds.overUnder
-        : mainOuObj.line;
+    // Same for Over/Under: keep bookmaker's .5 line verbatim if balanced (1.76..2.12),
+    // otherwise use the market-calibrated Asian O/U quarter-line (2.25, 2.75, 3.0, 3.25...)!
+    const bkOu = bookmakerOdds?.overUnder;
+    const bkOverOdd = Number(bookmakerOdds?.overOdds);
+    const bkUnderOdd = Number(bookmakerOdds?.underOdds);
+    const bkOuIsBalanced =
+      bkOu !== null &&
+      bkOu !== undefined &&
+      bkOverOdd >= 1.76 &&
+      bkOverOdd <= 2.12 &&
+      bkUnderOdd >= 1.76 &&
+      bkUnderOdd <= 2.12;
+
+    const effectiveOu = bkOuIsBalanced ? bkOu : mainOuObj.line;
+    const effectiveOverOdd = bkOuIsBalanced ? bookmakerOdds.overOdds : mainOuObj.overOdd;
+    const effectiveUnderOdd = bkOuIsBalanced ? bookmakerOdds.underOdds : mainOuObj.underOdd;
     const effectiveOuEval = evalOverUnder(matrix, effectiveOu);
 
     const displayOdds = {
       isLiveBookmaker: !!bookmakerOdds?.isLiveBookmaker,
-      provider: bookmakerOdds?.provider || "SoccerData AI Odds",
+      provider: bookmakerOdds?.isLiveBookmaker
+        ? `${bookmakerOdds.provider} • Kèo Châu Á`
+        : "SoccerData AI",
       homeSpread: effectiveHomeSpread,
       awaySpread: effectiveAwaySpread,
       homeSpreadLabel: formatSignedAsianLine(effectiveHomeSpread),
       awaySpreadLabel: formatSignedAsianLine(effectiveAwaySpread),
-      homeSpreadOdd:
-        bookmakerOdds?.homeSpreadOdds || probToDecimalOdd(effectiveAhEval.homeWin, 1.045),
-      awaySpreadOdd:
-        bookmakerOdds?.awaySpreadOdds || probToDecimalOdd(effectiveAhEval.awayWin, 1.045),
+      homeSpreadOdd: effectiveHomeSpreadOdd,
+      awaySpreadOdd: effectiveAwaySpreadOdd,
       overUnder: effectiveOu,
       overUnderLabel: formatAsianLine(effectiveOu),
-      overOdd: bookmakerOdds?.overOdds || probToDecimalOdd(effectiveOuEval.over, 1.045),
-      underOdd: bookmakerOdds?.underOdds || probToDecimalOdd(effectiveOuEval.under, 1.045),
+      overOdd: effectiveOverOdd,
+      underOdd: effectiveUnderOdd,
       homeMl: bookmakerOdds?.homeMl || probToDecimalOdd(pHome, 1.06),
       drawMl: bookmakerOdds?.drawMl || probToDecimalOdd(pDraw, 1.06),
       awayMl: bookmakerOdds?.awayMl || probToDecimalOdd(pAway, 1.06),

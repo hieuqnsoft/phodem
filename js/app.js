@@ -660,7 +660,7 @@ window.WH_APP = (() => {
   function renderModalTabs() {
     const tabs = [
       { id: "ai", label: "🤖 Dự đoán AI" },
-      { id: "odds", label: "💹 Kèo Châu Á & 1X2" },
+      { id: "odds", label: "💹 Kèo Cả Trận & Tài Xỉu" },
       { id: "stats", label: "📊 Thống kê" },
       { id: "timeline", label: "⏱️ Diễn biến" },
       { id: "lineups", label: "👥 Đội hình" },

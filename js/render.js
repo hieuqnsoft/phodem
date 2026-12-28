@@ -220,14 +220,14 @@ window.WH_RENDER = (() => {
             </div>
           </div>
 
-          <!-- 3 Cột Ô Kèo 8xbet -->
+          <!-- 2 Cột Ô Kèo gọn gàng: Kèo Cả Trận (Chấp) & Tài / Xỉu -->
           <div class="sb-odds-grid">
-            <!-- Cột 1: Kèo Châu Á (Cược Chấp) -->
+            <!-- Cột 1: Kèo Cả Trận (Cược Chấp) -->
             <div class="sb-odds-col">
               <div
                 class="odd-box ${aiFavHomeAh ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem toàn bộ mốc Kèo Châu Á"
+                title="Bấm xem toàn bộ mốc Kèo Cả Trận"
               >
                 <span class="odd-line">${esc(o.homeSpreadLabel)}</span>
                 <span class="odd-price">${esc(o.homeSpreadOdd)}</span>
@@ -235,14 +235,14 @@ window.WH_RENDER = (() => {
               <div
                 class="odd-box ${pred && !aiFavHomeAh ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem toàn bộ mốc Kèo Châu Á"
+                title="Bấm xem toàn bộ mốc Kèo Cả Trận"
               >
                 <span class="odd-line">${esc(o.awaySpreadLabel)}</span>
                 <span class="odd-price">${esc(o.awaySpreadOdd)}</span>
               </div>
             </div>
 
-            <!-- Cột 2: Tài / Xỉu -->
+            <!-- Cột 2: Kèo Tài / Xỉu -->
             <div class="sb-odds-col">
               <div
                 class="odd-box ${aiFavOver ? "ai-fav" : ""}"
@@ -259,34 +259,6 @@ window.WH_RENDER = (() => {
               >
                 <span class="odd-line">Xỉu ${esc(o.overUnderLabel)}</span>
                 <span class="odd-price">${esc(o.underOdd)}</span>
-              </div>
-            </div>
-
-            <!-- Cột 3: Kèo Chính 1X2 (1 / X / 2) -->
-            <div class="sb-odds-col col-1x2">
-              <div
-                class="odd-box compact-1x2 ${pred?.pickSide === "home" ? "ai-fav" : ""}"
-                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Chủ nhà thắng (1)"
-              >
-                <span class="odd-line">1</span>
-                <span class="odd-price">${esc(o.homeMl)}</span>
-              </div>
-              <div
-                class="odd-box compact-1x2 ${pred?.pickSide === "draw" ? "ai-fav" : ""}"
-                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Hòa (X)"
-              >
-                <span class="odd-line">X</span>
-                <span class="odd-price">${esc(o.drawMl)}</span>
-              </div>
-              <div
-                class="odd-box compact-1x2 ${pred?.pickSide === "away" ? "ai-fav" : ""}"
-                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Đội khách thắng (2)"
-              >
-                <span class="odd-line">2</span>
-                <span class="odd-price">${esc(o.awayMl)}</span>
               </div>
             </div>
           </div>
@@ -421,9 +393,8 @@ window.WH_RENDER = (() => {
 
         const headerRight = sportsbookMode
           ? `<div class="sb-col-headers">
-               <span>Cược chấp</span>
+               <span>Kèo cả trận</span>
                <span>Tài / Xỉu</span>
-               <span>1X2 (Chính)</span>
              </div>`
           : `<button class="btn-secondary" style="padding:4px 10px;font-size:0.74rem" onclick="window.WH_APP.jumpToLeagueStats('${esc(g.meta.key)}')">
                Thống kê giải →
