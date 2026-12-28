@@ -53,8 +53,8 @@ window.WH_APP = (() => {
   }
 
   function showLoading(
-    title = "Đang đồng bộ dữ liệu...",
-    sub = "ESPN • Football-Data.co.uk (xG) • V.League 1 • Mô hình AI Dixon-Coles"
+    title = "Đang đồng bộ dữ liệu SoccerData...",
+    sub = "ESPN • MatchHistory (Football-Data.co.uk) • Understat • ClubElo • Sofascore"
   ) {
     const c = el("app-content");
     if (!c) return;
@@ -76,7 +76,9 @@ window.WH_APP = (() => {
     };
     setDot("src-dot-espn", h.espn);
     setDot("src-dot-mh", h.matchHistory);
-    setDot("src-dot-vl", h.vleague);
+    setDot("src-dot-understat", h.understat);
+    setDot("src-dot-clubelo", h.clubElo);
+    setDot("src-dot-sofascore", h.sofascore);
   }
 
   async function ensureLeagueContext(leagueKeys, force = false) {

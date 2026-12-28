@@ -475,7 +475,7 @@ window.WH_RENDER = (() => {
       ) {
         return `
           <div class="alert-banner info">
-            <span>🇻🇳 Không có trận V.League 1 trong ngày đã chọn. Dưới đây là <strong>lịch sắp đá (kèm kèo Châu Á, 1X2 &amp; dự đoán AI)</strong> và kết quả vòng gần nhất:</span>
+            <span>🇻🇳 Nguồn <strong>${esc(vleagueFallback.source || "SoccerData")}</strong>${vleagueFallback.sofascoreBlocked ? " (Sofascore V.League 1 tạm bị Cloudflare 403 — tự động hiển thị AFF Cup & AFC C2 từ ESPN)" : ""}:</span>
           </div>
           ${
             vleagueFallback.upcoming.length > 0
@@ -483,7 +483,7 @@ window.WH_RENDER = (() => {
                   <div class="section-header">
                     <div class="section-title-group">
                       <span class="section-dot"></span>
-                      <h2 class="section-title">V.League 1 — Lịch Thi Đấu</h2>
+                      <h2 class="section-title">Việt Nam — Lịch Thi Đấu</h2>
                       <span class="count-badge">${vleagueFallback.upcoming.length} trận</span>
                     </div>
                   </div>
@@ -1126,6 +1126,9 @@ window.WH_RENDER = (() => {
                     ${analytics.hasXg ? thSort("xga", "xGA", "Bàn thua kỳ vọng") : ""}
                     ${analytics.hasXg ? thSort("xgd", "xGD", "Hiệu số xG") : ""}
                     ${analytics.hasXg ? thSort("xgDiff", "BT−xG", "Hiệu suất dứt điểm so với kỳ vọng") : ""}
+                    ${analytics.hasUnderstat ? thSort("xpts", "xPTS", "Điểm kỳ vọng từ Understat") : ""}
+                    ${analytics.hasUnderstat ? thSort("ppda", "PPDA", "Cường độ pressing (Understat)") : ""}
+                    ${analytics.hasElo ? thSort("elo", "Elo", "Điểm sức mạnh ClubElo") : ""}
                     ${thSort("shotsPg", "Sút/T", "Cú sút trung bình mỗi trận")}
                     ${thSort("sotPct", "Trúng%", "Tỷ lệ sút trúng đích")}
                     ${thSort("cornersPg", "Góc/T", "Phạt góc trung bình mỗi trận")}
@@ -1152,6 +1155,9 @@ window.WH_RENDER = (() => {
                           ${analytics.hasXg ? `<td class="num">${t.xga.toFixed(2)}</td>` : ""}
                           ${analytics.hasXg ? `<td class="num ${xgdClass}">${t.xgd > 0 ? "+" : ""}${t.xgd.toFixed(2)}</td>` : ""}
                           ${analytics.hasXg ? `<td class="num ${diffClass}">${t.xgDiff > 0 ? "+" : ""}${t.xgDiff.toFixed(2)}</td>` : ""}
+                          ${analytics.hasUnderstat ? `<td class="num">${t.xpts ?? "—"}</td>` : ""}
+                          ${analytics.hasUnderstat ? `<td class="num">${t.ppda ?? "—"}</td>` : ""}
+                          ${analytics.hasElo ? `<td class="num" style="font-weight:700;color:var(--ucl)">${t.elo ?? "—"}</td>` : ""}
                           <td class="num">${t.shotsPg}</td>
                           <td class="num">${t.sotPct}%</td>
                           <td class="num">${t.cornersPg}</td>
@@ -1515,7 +1521,42 @@ window.WH_RENDER = (() => {
       </div>
     `;
 
-    return cardsHtml + compareCard;
+    const sources = window.WH_CONFIG.SOCCERDATA_SOURCES || [];
+    const health = window.SoccerData?.SOURCE_HEALTH || {};
+    const sourcesCard = `
+      <div class="table-card">
+        <div class="table-head-bar">
+          <div>
+            <h3 class="table-title">🔌 Hệ Sinh Thái 8 Nguồn API chuẩn probberechts/soccerdata</h3>
+            <p class="table-sub">Đã loại bỏ hoàn toàn các API cũ — toàn bộ dữ liệu đi qua các adapter chính thức của soccerdata</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:14px 16px">
+          ${sources
+            .map((src) => {
+              const st = health[src.key];
+              const badge =
+                st === "ok"
+                  ? `<span class="conf-badge high">Hoạt động</span>`
+                  : st === "error"
+                    ? `<span class="conf-badge medium">Bảo trì / Giới hạn</span>`
+                    : `<span class="conf-badge low">Sẵn sàng</span>`;
+              return `
+                <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-subtle)">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+                    <strong style="font-size:0.86rem;color:var(--ink-primary)">${esc(src.name)}</strong>
+                    ${badge}
+                  </div>
+                  <div style="font-size:0.74rem;color:var(--ink-muted);line-height:1.4">${esc(src.desc)}</div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    return cardsHtml + compareCard + sourcesCard;
   }
 
   // =========================================================================

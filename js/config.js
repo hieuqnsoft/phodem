@@ -1,6 +1,8 @@
 /**
- * League registry & Vietnamese localization modeled on probberechts/soccerdata (_config.py).
- * Priority order: Premier League -> UEFA Champions League -> La Liga -> Serie A -> Vietnam (V.League 1).
+ * League registry & Vietnamese localization modeled 1-to-1 on probberechts/soccerdata (_config.py).
+ * Covers ALL 8 official soccerdata sources:
+ *   ESPN, MatchHistory (Football-Data.co.uk), ClubElo, Understat, Sofascore, FBref, SoFIFA, WhoScored.
+ * Priority order: Premier League -> UEFA Champions League -> La Liga -> Serie A -> Vietnam.
  */
 window.WH_CONFIG = (() => {
   function getCurrentSeasonYear() {
@@ -21,6 +23,17 @@ window.WH_CONFIG = (() => {
     return `${a}${b}`;
   }
 
+  const SOCCERDATA_SOURCES = [
+    { key: "espn", name: "ESPN", desc: "Lịch đấu, Matchsheet, Đội hình, BXH, Kèo, Vua phá lưới" },
+    { key: "matchHistory", name: "Football-Data.co.uk", desc: "Lịch sử mùa giải, HxG/AxG, Sút, Góc, Thẻ & Kèo Bet365" },
+    { key: "understat", name: "Understat", desc: "xG, xGA, xPTS, PPDA & thống kê cầu thủ xG/xA" },
+    { key: "clubElo", name: "ClubElo", desc: "Điểm sức mạnh Elo CLB châu Âu" },
+    { key: "sofascore", name: "Sofascore", desc: "V.League 1 (ID 626), BXH & diễn biến vòng đấu" },
+    { key: "fbref", name: "FBref", desc: "Chỉ số nâng cao (Cloudflare)" },
+    { key: "sofifa", name: "SoFIFA", desc: "Chỉ số EA FC / FIFA (Cloudflare)" },
+    { key: "whoscored", name: "WhoScored", desc: "Opta Event Stream (Browser)" },
+  ];
+
   const LEAGUES = [
     // === 5 GIẢI ƯU TIÊN HÀNG ĐẦU ===
     {
@@ -34,6 +47,11 @@ window.WH_CONFIG = (() => {
       espn: "eng.1",
       matchHistory: "E0",
       clubElo: "ENG_1",
+      understat: "EPL",
+      sofascoreId: 17,
+      fbref: { compId: 9, slug: "Premier-League" },
+      sofifaLg: 13,
+      whoscored: "England - Premier League",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/23.png",
       hasLeaders: true,
       zones: [
@@ -53,6 +71,11 @@ window.WH_CONFIG = (() => {
       espn: "uefa.champions",
       matchHistory: null,
       clubElo: null,
+      understat: null,
+      sofascoreId: 7,
+      fbref: { compId: 8, slug: "Champions-League" },
+      sofifaLg: null,
+      whoscored: "Europe - Champions League",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
       hasLeaders: true,
       isUCL: true,
@@ -73,6 +96,11 @@ window.WH_CONFIG = (() => {
       espn: "esp.1",
       matchHistory: "SP1",
       clubElo: "ESP_1",
+      understat: "La_liga",
+      sofascoreId: 8,
+      fbref: { compId: 12, slug: "La-Liga" },
+      sofifaLg: 53,
+      whoscored: "Spain - LaLiga",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/15.png",
       hasLeaders: true,
       zones: [
@@ -93,6 +121,11 @@ window.WH_CONFIG = (() => {
       espn: "ita.1",
       matchHistory: "I1",
       clubElo: "ITA_1",
+      understat: "Serie_A",
+      sofascoreId: 23,
+      fbref: { compId: 11, slug: "Serie-A" },
+      sofifaLg: 31,
+      whoscored: "Italy - Serie A",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/12.png",
       hasLeaders: true,
       zones: [
@@ -104,23 +137,28 @@ window.WH_CONFIG = (() => {
     },
     {
       key: "VNM-V.League 1",
-      name: "V.League 1",
+      name: "Việt Nam (V.League & AFF)",
       shortName: "Việt Nam",
       country: "Việt Nam",
       flag: "🇻🇳",
       priority: 5,
       featured: true,
-      espn: null,
-      livescoreStage: "vietnam/v-league",
+      espn: "aff.championship",
+      espnSecondary: "afc.cup",
       matchHistory: null,
       clubElo: null,
+      understat: null,
+      sofascoreId: 626, // Sofascore V-League 1 uniqueTournamentId
+      fbref: null,
+      sofifaLg: null,
+      whoscored: null,
       logo: "",
       hasLeaders: false,
       isVietnam: true,
       zones: [
-        { min: 1, max: 1, label: "Vô địch & AFC Champions League Two", color: "#2563eb" },
-        { min: 13, max: 13, label: "Play-off trụ hạng", color: "#d97706" },
-        { min: 14, max: 14, label: "Xuống hạng Nhất", color: "#e11d48" },
+        { min: 1, max: 2, label: "Nhóm dẫn đầu / Vào vòng trong", color: "#2563eb" },
+        { min: 13, max: 13, label: "Play-off trụ hạng (V.League)", color: "#d97706" },
+        { min: 14, max: 14, label: "Xuống hạng Nhất (V.League)", color: "#e11d48" },
       ],
     },
 
@@ -136,6 +174,11 @@ window.WH_CONFIG = (() => {
       espn: "ger.1",
       matchHistory: "D1",
       clubElo: "GER_1",
+      understat: "Bundesliga",
+      sofascoreId: 35,
+      fbref: { compId: 20, slug: "Bundesliga" },
+      sofifaLg: 19,
+      whoscored: "Germany - Bundesliga",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/10.png",
       hasLeaders: true,
       zones: [
@@ -157,6 +200,11 @@ window.WH_CONFIG = (() => {
       espn: "fra.1",
       matchHistory: "F1",
       clubElo: "FRA_1",
+      understat: "Ligue_1",
+      sofascoreId: 34,
+      fbref: { compId: 13, slug: "Ligue-1" },
+      sofifaLg: 16,
+      whoscored: "France - Ligue 1",
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png",
       hasLeaders: true,
       zones: [
@@ -177,6 +225,7 @@ window.WH_CONFIG = (() => {
       featured: false,
       espn: "uefa.europa",
       matchHistory: null,
+      sofascoreId: 679,
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/2310.png",
       hasLeaders: true,
       isUCL: true,
@@ -195,6 +244,7 @@ window.WH_CONFIG = (() => {
       featured: false,
       espn: "uefa.europa.conf",
       matchHistory: null,
+      sofascoreId: 17015,
       logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/20296.png",
       hasLeaders: false,
       isUCL: true,
@@ -204,37 +254,32 @@ window.WH_CONFIG = (() => {
       ],
     },
     {
-      key: "AFF-ASEAN Cup",
-      name: "AFF Cup (ASEAN)",
-      shortName: "AFF Cup",
-      country: "Đông Nam Á",
-      flag: "🌏",
-      priority: 10,
-      featured: false,
-      espn: "aff.championship",
-      matchHistory: null,
-      logo: "",
-      hasLeaders: false,
-      isVietnam: true,
-      zones: [
-        { min: 1, max: 2, label: "Vào Bán kết", color: "#2563eb" },
-      ],
-    },
-    {
       key: "AFC-Champions League Two",
-      name: "AFC C2 (CLB Châu Á)",
+      name: "AFC C2 (CLB Việt Nam)",
       shortName: "AFC C2",
       country: "Châu Á",
       flag: "🌏",
-      priority: 11,
+      priority: 10,
       featured: false,
       espn: "afc.cup",
       matchHistory: null,
       logo: "",
       hasLeaders: false,
-      zones: [
-        { min: 1, max: 2, label: "Vào vòng 1/8", color: "#2563eb" },
-      ],
+      zones: [{ min: 1, max: 2, label: "Vào vòng 1/8", color: "#2563eb" }],
+    },
+    {
+      key: "AFC-Champions League Elite",
+      name: "AFC Champions League Elite",
+      shortName: "AFC Elite",
+      country: "Châu Á",
+      flag: "🌏",
+      priority: 11,
+      featured: false,
+      espn: "afc.champions",
+      matchHistory: null,
+      logo: "",
+      hasLeaders: false,
+      zones: [{ min: 1, max: 8, label: "Vào vòng 1/8", color: "#2563eb" }],
     },
     {
       key: "ENG-FA Cup",
@@ -299,19 +344,19 @@ window.WH_CONFIG = (() => {
     "West Ham United": "West Ham",
     "Newcastle United": "Newcastle",
     "Nottingham Forest": "Nottingham",
+    "Nott'm Forest": "Nottingham",
     "AFC Bournemouth": "Bournemouth",
     "Leeds United": "Leeds Utd",
-    "Leeds": "Leeds Utd",
+    Leeds: "Leeds Utd",
     "Coventry City": "Coventry",
-    "Coventry": "Coventry",
+    Coventry: "Coventry",
     "Ipswich Town": "Ipswich",
-    "Ipswich": "Ipswich",
+    Ipswich: "Ipswich",
     "Leicester City": "Leicester",
-    "Leicester": "Leicester",
+    Leicester: "Leicester",
     "Hull City": "Hull City",
-    "Hull": "Hull City",
-    "Nott'm Forest": "Nottingham",
-    "Sunderland": "Sunderland",
+    Hull: "Hull City",
+    Sunderland: "Sunderland",
 
     // La Liga
     "FC Barcelona": "Barca",
@@ -324,30 +369,30 @@ window.WH_CONFIG = (() => {
     "Athletic Bilbao": "Bilbao",
     "Ath Bilbao": "Bilbao",
     "Real Sociedad": "Sociedad",
-    "Sociedad": "Sociedad",
+    Sociedad: "Sociedad",
     "Real Betis": "Betis",
-    "Betis": "Betis",
+    Betis: "Betis",
     "Celta Vigo": "Celta",
     "RC Celta": "Celta",
-    "Celta": "Celta",
+    Celta: "Celta",
     "Rayo Vallecano": "Vallecano",
-    "Vallecano": "Vallecano",
+    Vallecano: "Vallecano",
     "Deportivo Alavés": "Alavés",
     "Deportivo Alaves": "Alavés",
-    "Alaves": "Alavés",
+    Alaves: "Alavés",
     "RCD Espanyol": "Espanyol",
-    "Espanol": "Espanyol",
+    Espanol: "Espanyol",
     "RCD Mallorca": "Mallorca",
     "CA Osasuna": "Osasuna",
 
     // Serie A
-    "Internazionale": "Inter Milan",
-    "Inter": "Inter Milan",
+    Internazionale: "Inter Milan",
+    Inter: "Inter Milan",
     "FC Internazionale Milano": "Inter Milan",
     "AC Milan": "AC Milan",
-    "Milan": "AC Milan",
+    Milan: "AC Milan",
     "AS Roma": "AS Roma",
-    "Roma": "AS Roma",
+    Roma: "AS Roma",
     "SS Lazio": "Lazio",
     "SSC Napoli": "Napoli",
     "Hellas Verona": "Verona",
@@ -371,12 +416,18 @@ window.WH_CONFIG = (() => {
     "Sporting CP": "Sporting",
     "PSV Eindhoven": "PSV",
 
-    // Việt Nam — V.League 1
+    // Việt Nam — V.League 1 & ĐTQG (Sofascore + ESPN)
+    Vietnam: "Việt Nam 🇻🇳",
+    Thailand: "Thái Lan",
+    Indonesia: "Indonesia",
+    Malaysia: "Malaysia",
+    Singapore: "Singapore",
+    Philippines: "Philippines",
     "Cong An Ha Noi": "CA Hà Nội",
     "Cong An Ha Noi FC": "CA Hà Nội",
     "Nam Dinh": "Nam Định",
     "Thep Xanh Nam Dinh": "Nam Định",
-    "Viettel": "Thể Công Viettel",
+    Viettel: "Thể Công Viettel",
     "The Cong - Viettel": "Thể Công Viettel",
     "Ha Noi FC": "Hà Nội FC",
     "Hanoi FC": "Hà Nội FC",
@@ -386,7 +437,6 @@ window.WH_CONFIG = (() => {
     "Ho Chi Minh City": "TP.HCM",
     "Hong Linh Ha Tinh": "Hà Tĩnh",
     "Hai Phong": "Hải Phòng",
-    "Hai Phong FC": "Hải Phòng",
     "Becamex Binh Duong": "Bình Dương",
     "Binh Duong": "Bình Dương",
     "Dong A Thanh Hoa": "Thanh Hóa",
@@ -395,10 +445,8 @@ window.WH_CONFIG = (() => {
     "SHB Da Nang": "SHB Đà Nẵng",
     "Quang Nam": "Quảng Nam",
     "Binh Dinh": "Bình Định",
-    "Quy Nhon Binh Dinh": "Bình Định",
     "Ninh Binh FC": "Ninh Bình",
     "Binh Phuoc": "Bình Phước",
-    "Truong Tuoi Binh Phuoc": "Bình Phước",
     "PVF-CAND": "PVF-CAND",
   };
 
@@ -457,6 +505,7 @@ window.WH_CONFIG = (() => {
   }
 
   return {
+    SOCCERDATA_SOURCES,
     LEAGUES,
     LEAGUE_MAP,
     CLUB_SHORT_NAMES,

@@ -1,8 +1,14 @@
 /**
- * Multi-source soccer data engine modeled directly on probberechts/soccerdata:
- *  - ESPN API (soccerdata/espn.py): Live scoreboards, matchsheets (boxscore), lineups, standings, player leaders.
- *  - Football-Data.co.uk (soccerdata/match_history.py): Full season match history with xG (HxG/AxG), shots, corners, cards & Bet365 odds.
- *  - LiveScore Vietnam (Sofascore-equivalent coverage): Live V.League 1 standings, 182 season matches, and match goalscorer incidents.
+ * Pure probberechts/soccerdata Multi-Source Client Engine
+ * Zero legacy APIs (no API-Football, no football-data.org, no LiveScore).
+ *
+ * Official probberechts/soccerdata adapters:
+ *  1. ESPN (soccerdata/espn.py): Live scoreboards, matchsheets (boxscore), lineups, odds, standings, player leaders.
+ *  2. MatchHistory (soccerdata/match_history.py -> Football-Data.co.uk): Full season match history, HxG/AxG, shots, corners, cards, Bet365 odds.
+ *  3. Understat (soccerdata/understat.py): Team xG/xGA/xPTS/PPDA & Player xG/xA/npxG (graceful fallback if Understat is in maintenance).
+ *  4. ClubElo (soccerdata/clubelo.py): Official European Club Elo Ratings (graceful fallback if ClubElo times out).
+ *  5. Sofascore (soccerdata/sofascore.py): V.League 1 (uniqueTournamentId 626) & global league tables/rounds/incidents (with ESPN Vietnam AFF/AFC fallback when Cloudflare-gated).
+ *  6. FBref / SoFIFA / WhoScored: Configured in LEAGUE_MAP & /api/soccerdata-ext.
  */
 window.SoccerData = (() => {
   const {
@@ -14,19 +20,20 @@ window.SoccerData = (() => {
     getShortClubName,
   } = window.WH_CONFIG;
 
-  // In-memory cache with TTL
   const memCache = new Map();
   const SOURCE_HEALTH = {
     espn: "idle",
     matchHistory: "idle",
-    vleague: "idle",
+    understat: "idle",
+    clubElo: "idle",
+    sofascore: "idle",
   };
 
   function getCached(key, maxAgeMs) {
     const mem = memCache.get(key);
     if (mem && Date.now() - mem.ts < maxAgeMs) return mem.data;
     try {
-      const raw = localStorage.getItem(`sd_${key}`);
+      const raw = localStorage.getItem(`sd2_${key}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Date.now() - parsed.ts < maxAgeMs) {
@@ -42,7 +49,7 @@ window.SoccerData = (() => {
     const entry = { ts: Date.now(), data };
     memCache.set(key, entry);
     try {
-      localStorage.setItem(`sd_${key}`, JSON.stringify(entry));
+      localStorage.setItem(`sd2_${key}`, JSON.stringify(entry));
     } catch (_) {}
   }
 
@@ -50,7 +57,7 @@ window.SoccerData = (() => {
     memCache.clear();
     try {
       Object.keys(localStorage).forEach((k) => {
-        if (k.startsWith("sd_")) localStorage.removeItem(k);
+        if (k.startsWith("sd_") || k.startsWith("sd2_")) localStorage.removeItem(k);
       });
     } catch (_) {}
   }
@@ -75,27 +82,15 @@ window.SoccerData = (() => {
     throw lastErr || new Error("All endpoints failed");
   }
 
-  async function fetchTextWithFallback(urls, timeoutMs = 12000) {
-    let lastErr = null;
-    for (const url of urls) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(timer);
-        if (res.ok) {
-          return await res.text();
-        }
-        lastErr = new Error(`HTTP ${res.status} for ${url}`);
-      } catch (err) {
-        clearTimeout(timer);
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error("All text endpoints failed");
+  function normTeamKey(name) {
+    return getShortClubName(name || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]/g, "");
   }
 
-  // Convert American odds (-155, +125, "EVEN", "-105") to Decimal odds ("1.65", "2.25", "2.00")
+  // Convert American odds (-155, +125, "EVEN") to Decimal ("1.65", "2.25", "2.00")
   function americanToDecimal(val) {
     if (val === null || val === undefined || val === "") return null;
     const str = String(val).trim().toUpperCase();
@@ -128,12 +123,10 @@ window.SoccerData = (() => {
     );
     if (!o) return null;
 
-    // 1. Asian Handicap / Spread (home perspective: negative means home gives handicap)
     const psHome = o.pointSpread?.home?.close || o.pointSpread?.home?.open;
     const psAway = o.pointSpread?.away?.close || o.pointSpread?.away?.open;
     let homeSpread = parseLineNum(psHome?.line);
     let awaySpread = parseLineNum(psAway?.line);
-
     if (homeSpread === null && o.spread !== undefined && o.spread !== null) {
       homeSpread = Number(o.spread);
     }
@@ -156,7 +149,6 @@ window.SoccerData = (() => {
         ? Number(o.awayTeamOdds.current.spread.decimal).toFixed(2)
         : null);
 
-    // 2. Over / Under (Tài / Xỉu)
     const totOver = o.total?.over?.close || o.total?.over?.open;
     const totUnder = o.total?.under?.close || o.total?.under?.open;
     let overUnder = parseLineNum(totOver?.line);
@@ -168,7 +160,6 @@ window.SoccerData = (() => {
     const underOdds =
       americanToDecimal(totUnder?.odds) || americanToDecimal(o.underOdds);
 
-    // 3. 1X2 Moneyline (Kèo chính)
     const mlHome = o.moneyline?.home?.close || o.moneyline?.home?.open;
     const mlDraw = o.moneyline?.draw?.close || o.moneyline?.draw?.open;
     const mlAway = o.moneyline?.away?.close || o.moneyline?.away?.open;
@@ -192,13 +183,7 @@ window.SoccerData = (() => {
         ? Number(o.awayTeamOdds.current.moneyLine.decimal).toFixed(2)
         : null);
 
-    if (
-      homeSpread === null &&
-      overUnder === null &&
-      !homeMl &&
-      !awayMl &&
-      !o.details
-    ) {
+    if (homeSpread === null && overUnder === null && !homeMl && !awayMl && !o.details) {
       return null;
     }
 
@@ -221,7 +206,7 @@ window.SoccerData = (() => {
   }
 
   // =========================================================================
-  // 1. ESPN CLIENT (soccerdata/espn.py)
+  // 1. ESPN ADAPTER (soccerdata/espn.py)
   // =========================================================================
   function normalizeEspnEvent(ev, leagueMeta) {
     const comp = ev.competitions?.[0];
@@ -233,7 +218,7 @@ window.SoccerData = (() => {
 
     const statusObj = comp.status || ev.status || {};
     const statusType = statusObj.type || {};
-    const state = statusType.state || "pre"; // 'pre' | 'in' | 'post'
+    const state = statusType.state || "pre";
     const isLive = state === "in";
     const isFinished = state === "post" || statusType.completed === true;
     const isUpcoming = !isLive && !isFinished;
@@ -255,7 +240,10 @@ window.SoccerData = (() => {
       .map((d) => {
         const teamId = String(d.team?.id || "");
         const teamSide = teamId === homeId ? "home" : "away";
-        const athlete = d.athletesInvolved?.[0]?.displayName || d.athletesInvolved?.[0]?.shortName || "";
+        const athlete =
+          d.athletesInvolved?.[0]?.displayName ||
+          d.athletesInvolved?.[0]?.shortName ||
+          "";
         return {
           minute: d.clock?.displayValue || "",
           type: d.redCard ? "red_card" : "goal",
@@ -289,7 +277,9 @@ window.SoccerData = (() => {
       home: {
         id: homeId,
         name: homeComp.team?.displayName || homeComp.team?.name || "",
-        shortName: getShortClubName(homeComp.team?.displayName || homeComp.team?.shortDisplayName || ""),
+        shortName: getShortClubName(
+          homeComp.team?.displayName || homeComp.team?.shortDisplayName || ""
+        ),
         logo: homeComp.team?.logo || "",
         score: homeScore,
         form: homeComp.form || "",
@@ -298,7 +288,9 @@ window.SoccerData = (() => {
       away: {
         id: awayId,
         name: awayComp.team?.displayName || awayComp.team?.name || "",
-        shortName: getShortClubName(awayComp.team?.displayName || awayComp.team?.shortDisplayName || ""),
+        shortName: getShortClubName(
+          awayComp.team?.displayName || awayComp.team?.shortDisplayName || ""
+        ),
         logo: awayComp.team?.logo || "",
         score: awayScore,
         form: awayComp.form || "",
@@ -346,18 +338,15 @@ window.SoccerData = (() => {
     ]);
 
     const boxTeams = data.boxscore?.teams || [];
-    const homeBox = boxTeams[0] || {};
-    const awayBox = boxTeams[1] || {};
-
     const toStatMap = (teamObj) => {
       const map = {};
-      (teamObj.statistics || []).forEach((s) => {
+      (teamObj?.statistics || []).forEach((s) => {
         map[s.name] = s.displayValue;
       });
       return map;
     };
-    const hStats = toStatMap(homeBox);
-    const aStats = toStatMap(awayBox);
+    const hStats = toStatMap(boxTeams[0]);
+    const aStats = toStatMap(boxTeams[1]);
 
     const STAT_DEF = [
       { key: "possessionPct", label: "Kiểm soát bóng (%)", suffix: "%" },
@@ -399,7 +388,6 @@ window.SoccerData = (() => {
       };
     }).filter(Boolean);
 
-    // Lineups (soccerdata/espn.py read_lineup)
     const rosters = (data.rosters || []).map((r) => {
       const players = (r.roster || []).map((p) => ({
         name: p.athlete?.displayName || p.athlete?.shortName || "",
@@ -417,7 +405,6 @@ window.SoccerData = (() => {
       };
     });
 
-    // Key events timeline
     const timeline = (data.keyEvents || [])
       .filter((k) => {
         const t = (k.type?.type || k.type?.text || "").toLowerCase();
@@ -440,9 +427,7 @@ window.SoccerData = (() => {
         isSub: (k.type?.text || "").toLowerCase().includes("substitution"),
       }));
 
-    // Pickcenter / Odds
     const odds = parseEspnOdds(data.pickcenter || data.odds || []);
-
     const result = {
       source: "espn",
       venue: data.gameInfo?.venue?.fullName || "",
@@ -496,7 +481,9 @@ window.SoccerData = (() => {
             rank,
             teamId: String(entry.team?.id || ""),
             name: entry.team?.displayName || entry.team?.name || "",
-            shortName: getShortClubName(entry.team?.displayName || entry.team?.shortDisplayName || ""),
+            shortName: getShortClubName(
+              entry.team?.displayName || entry.team?.shortDisplayName || ""
+            ),
             logo: entry.team?.logos?.[0]?.href || "",
             played,
             win,
@@ -508,23 +495,21 @@ window.SoccerData = (() => {
             pts,
             ppg,
             form: "",
+            elo: null,
             zoneColor: zone?.color || note?.color || null,
             zoneLabel: zone?.label || note?.description || "",
           };
         })
         .sort((a, b) => a.rank - b.rank);
 
-      return {
-        name: child.name || leagueMeta.name,
-        rows,
-      };
+      return { name: child.name || leagueMeta.name, rows };
     });
 
     const result = {
       leagueKey: leagueMeta.key,
       seasonLabel: getSeasonLabel(),
       groups,
-      source: "ESPN API (soccerdata)",
+      source: "ESPN (soccerdata)",
     };
     setCached(cacheKey, result);
     return result;
@@ -554,7 +539,6 @@ window.SoccerData = (() => {
     const cats = (data.categories || []).filter((c) => wanted.includes(c.name));
     if (cats.length === 0) return null;
 
-    // Collect unique athlete & team $refs to resolve in parallel
     const refCache = new Map();
     const allRefs = new Set();
     cats.forEach((cat) => {
@@ -596,207 +580,173 @@ window.SoccerData = (() => {
   }
 
   // =========================================================================
-  // 2. VIETNAM V.LEAGUE 1 CLIENT (LiveScore Public API via Vercel rewrite)
+  // 2. CLUBELO ADAPTER (soccerdata/clubelo.py -> api.clubelo.com)
   // =========================================================================
-  function parseLiveScoreDate(esd) {
-    // Esd format: 20261107180000 (already shifted by +7 from /7 endpoint!)
-    const s = String(esd || "");
-    if (s.length < 14) return { dateIso: new Date().toISOString(), dateStr: "", timeStr: "" };
-    const y = s.slice(0, 4);
-    const m = s.slice(4, 6);
-    const d = s.slice(6, 8);
-    const hh = s.slice(8, 10);
-    const mm = s.slice(10, 12);
-    // Construct ISO string with +07:00 offset
-    const dateIso = `${y}-${m}-${d}T${hh}:${mm}:00+07:00`;
-    return { dateIso, dateStr: `${y}-${m}-${d}`, timeStr: `${hh}:${mm}` };
-  }
-
-  async function fetchVLeagueRaw(force = false) {
-    const cacheKey = "vleague_stage_raw";
+  let clubEloAttempted = false;
+  async function fetchClubEloMap(force = false) {
+    const cacheKey = "clubelo_latest";
     if (!force) {
-      const cached = getCached(cacheKey, 3 * 60 * 1000);
-      if (cached) return cached;
+      const cached = getCached(cacheKey, 60 * 60 * 1000);
+      if (cached) {
+        SOURCE_HEALTH.clubElo = "ok";
+        return cached;
+      }
+      if (clubEloAttempted && SOURCE_HEALTH.clubElo === "error") {
+        return null; // Avoid repeatedly waiting on upstream timeout
+      }
     }
+    clubEloAttempted = true;
     try {
-      const data = await fetchJsonWithFallback([
-        "/api/livescore/stage/soccer/vietnam/v-league/7",
-        "https://prod-public-api.livescore.com/v1/api/app/stage/soccer/vietnam/v-league/7",
-      ]);
-      const stage = data?.Stages?.[0];
-      if (!stage) throw new Error("Empty V.League stage");
-      SOURCE_HEALTH.vleague = "ok";
-      setCached(cacheKey, stage);
-      return stage;
-    } catch (err) {
-      SOURCE_HEALTH.vleague = "error";
-      console.warn("V.League fetch failed:", err);
+      const today = new Date().toISOString().slice(0, 10);
+      const data = await fetchJsonWithFallback([`/api/clubelo?date=${today}`], 4500);
+      const rows = data?.rows || [];
+      if (rows.length === 0) throw new Error("Empty ClubElo");
+      const eloMap = {};
+      rows.forEach((r) => {
+        const club = r.Club || r.club;
+        const elo = Math.round(parseFloat(r.Elo || r.elo || "0"));
+        if (club && elo > 0) {
+          eloMap[normTeamKey(club)] = elo;
+        }
+      });
+      SOURCE_HEALTH.clubElo = "ok";
+      setCached(cacheKey, eloMap);
+      return eloMap;
+    } catch (_) {
+      SOURCE_HEALTH.clubElo = "error";
       return null;
     }
   }
 
-  function normalizeVLeagueEvent(e) {
-    const leagueMeta = LEAGUE_MAP["VNM-V.League 1"];
-    const t1 = e.T1?.[0] || {};
-    const t2 = e.T2?.[0] || {};
-    const { dateIso, dateStr } = parseLiveScoreDate(e.Esd);
-    const eps = String(e.Eps || "NS");
-    const isFinished = eps === "FT" || eps === "AET" || eps === "AP";
-    const isLive = /^\d+/.test(eps) || eps === "HT";
-    const isUpcoming = !isFinished && !isLive;
-    const hScore = e.Tr1 !== undefined && e.Tr1 !== null && e.Tr1 !== "" ? Number(e.Tr1) : null;
-    const aScore = e.Tr2 !== undefined && e.Tr2 !== null && e.Tr2 !== "" ? Number(e.Tr2) : null;
-
-    const logoBase = "https://lsm-static-prod.livescore.com/medium/";
-    return {
-      id: String(e.Eid),
-      source: "livescore",
-      leagueKey: leagueMeta.key,
-      leagueName: leagueMeta.name,
-      leagueShort: leagueMeta.shortName,
-      leagueFlag: leagueMeta.flag,
-      leagueLogo: "",
-      leaguePriority: leagueMeta.priority,
-      espnSlug: null,
-      dateIso,
-      dateStr,
-      timestamp: new Date(dateIso).getTime(),
-      statusShort: eps,
-      clock: isLive ? eps : "",
-      isLive,
-      isFinished,
-      isUpcoming,
-      venue: "",
-      round: e.ErnInf ? `Vòng ${e.ErnInf}` : "",
-      home: {
-        id: String(t1.ID || ""),
-        name: t1.Nm || "",
-        shortName: getShortClubName(t1.Nm || ""),
-        logo: t1.Img ? logoBase + t1.Img : "",
-        score: hScore,
-        form: "",
-        record: "",
-      },
-      away: {
-        id: String(t2.ID || ""),
-        name: t2.Nm || "",
-        shortName: getShortClubName(t2.Nm || ""),
-        logo: t2.Img ? logoBase + t2.Img : "",
-        score: aScore,
-        form: "",
-        record: "",
-      },
-      events: [],
-      odds: null,
-    };
-  }
-
-  async function fetchVLeagueMatchIncidents(eid) {
-    const cacheKey = `vl_inc_${eid}`;
-    const cached = getCached(cacheKey, 10 * 60 * 1000);
-    if (cached) return cached;
-
-    const data = await fetchJsonWithFallback([
-      `/api/livescore/incidents/soccer/${eid}`,
-      `https://prod-public-api.livescore.com/v1/api/app/incidents/soccer/${eid}`,
-    ]);
-
-    const timeline = [];
-    const incs = data.Incs || {};
-    Object.values(incs).forEach((halfList) => {
-      if (!Array.isArray(halfList)) return;
-      halfList.forEach((ev) => {
-        const it = ev.IT; // 36=Goal, 37=Pen, 39=OG, 43=Yellow, 44=2nd Yellow, 45=Red
-        const isGoal = it === 36 || it === 37 || it === 39;
-        const isRed = it === 44 || it === 45;
-        const isYellow = it === 43;
-        if (!isGoal && !isRed && !isYellow) return;
-        const side = ev.Nm === 1 ? "home" : "away";
-        const min = `${ev.Min || 0}${ev.MinEx ? "+" + ev.MinEx : ""}'`;
-        let label = isGoal ? "Bàn thắng" : isRed ? "Thẻ đỏ" : "Thẻ vàng";
-        if (it === 37) label = "Bàn thắng (Pen)";
-        if (it === 39) label = "Phản lưới nhà (OG)";
-        timeline.push({
-          clock: min,
-          type: label,
-          text: `${ev.Pn || ev.Ln || "Cầu thủ"} (${label})`,
-          teamSide: side,
-          player: ev.Pn || ev.Ln || "Cầu thủ",
-          scoringPlay: isGoal,
-          isRed,
-          isYellow,
-          isSub: false,
-        });
-      });
-    });
-
-    const result = {
-      source: "livescore",
-      htHome: data.Trh1 ?? null,
-      htAway: data.Trh2 ?? null,
-      venue: "",
-      stats: [],
-      rosters: [],
-      timeline,
-      odds: null,
-    };
-    setCached(cacheKey, result);
-    return result;
-  }
-
-  async function fetchVLeagueStandings(force = false) {
-    const stage = await fetchVLeagueRaw(force);
-    if (!stage) return null;
-    const leagueMeta = LEAGUE_MAP["VNM-V.League 1"];
-    const tableTeams = stage.LeagueTable?.L?.[0]?.Tables?.[0]?.team || [];
-    const events = (stage.Events || []).map(normalizeVLeagueEvent);
-
-    // Compute recent 5-match form for each V.League team from finished matches
-    const finished = events
-      .filter((m) => m.isFinished && m.home.score !== null && m.away.score !== null)
-      .sort((a, b) => a.timestamp - b.timestamp);
-    const formMap = new Map();
-    const pushForm = (teamName, res) => {
-      const k = teamName.toLowerCase();
-      if (!formMap.has(k)) formMap.set(k, []);
-      formMap.get(k).push(res);
-    };
-    finished.forEach((m) => {
-      if (m.home.score > m.away.score) {
-        pushForm(m.home.name, "W");
-        pushForm(m.away.name, "L");
-      } else if (m.home.score < m.away.score) {
-        pushForm(m.home.name, "L");
-        pushForm(m.away.name, "W");
-      } else {
-        pushForm(m.home.name, "D");
-        pushForm(m.away.name, "D");
+  // =========================================================================
+  // 3. UNDERSTAT ADAPTER (soccerdata/understat.py -> understat.com)
+  // =========================================================================
+  const understatAttempted = new Set();
+  async function fetchUnderstatLeague(leagueMeta, force = false) {
+    if (!leagueMeta.understat) return null;
+    const year = getCurrentSeasonYear();
+    const cacheKey = `understat_${leagueMeta.understat}_${year}`;
+    if (!force) {
+      const cached = getCached(cacheKey, 15 * 60 * 1000);
+      if (cached) {
+        SOURCE_HEALTH.understat = "ok";
+        return cached;
       }
-    });
+      if (understatAttempted.has(cacheKey) && SOURCE_HEALTH.understat === "error") {
+        return null;
+      }
+    }
+    understatAttempted.add(cacheKey);
+    try {
+      const res = await fetchJsonWithFallback(
+        [`/api/understat?league=${leagueMeta.understat}&season=${year}`],
+        6000
+      );
+      const data = res?.data;
+      if (!data || (!data.teams && !data.players)) throw new Error("Empty Understat");
+      SOURCE_HEALTH.understat = "ok";
 
-    const logoBase = "https://lsm-static-prod.livescore.com/medium/";
-    const rows = tableTeams.map((t) => {
-      const rank = Number(t.rnk) || 0;
-      const played = Number(t.pld) || 0;
-      const pts = Number(t.pts) || 0;
+      const teamExtras = {};
+      Object.values(data.teams || {}).forEach((t) => {
+        const hist = t.history || [];
+        const xpts = hist.reduce((s, h) => s + (parseFloat(h.xpts) || 0), 0);
+        const deep = hist.reduce((s, h) => s + (parseInt(h.deep, 10) || 0), 0);
+        const ppdaVals = hist
+          .map((h) => (h.ppda?.def > 0 ? h.ppda.att / h.ppda.def : null))
+          .filter((v) => v !== null);
+        const ppda =
+          ppdaVals.length > 0
+            ? +(ppdaVals.reduce((a, b) => a + b, 0) / ppdaVals.length).toFixed(1)
+            : null;
+        teamExtras[normTeamKey(t.title)] = {
+          xpts: +xpts.toFixed(1),
+          deep,
+          ppda,
+        };
+      });
+
+      const out = { teamExtras, players: (data.players || []).slice(0, 20) };
+      setCached(cacheKey, out);
+      return out;
+    } catch (_) {
+      SOURCE_HEALTH.understat = "error";
+      return null;
+    }
+  }
+
+  // =========================================================================
+  // 4. SOFASCORE ADAPTER (soccerdata/sofascore.py -> api.sofascore.com)
+  // =========================================================================
+  let sofascoreBlocked = false;
+  async function fetchSofascorePath(path, force = false) {
+    const cacheKey = `sofa_${path.replace(/[^a-zA-Z0-9]/g, "_")}`;
+    if (!force) {
+      const cached = getCached(cacheKey, 5 * 60 * 1000);
+      if (cached) {
+        SOURCE_HEALTH.sofascore = "ok";
+        return cached;
+      }
+      if (sofascoreBlocked) return null;
+    }
+    try {
+      const data = await fetchJsonWithFallback(
+        [
+          `/api/sofascore?path=${encodeURIComponent(path)}`,
+          `https://api.sofascore.com/api/v1/${path}`,
+        ],
+        6000
+      );
+      SOURCE_HEALTH.sofascore = "ok";
+      sofascoreBlocked = false;
+      setCached(cacheKey, data);
+      return data;
+    } catch (_) {
+      SOURCE_HEALTH.sofascore = "error";
+      sofascoreBlocked = true;
+      return null;
+    }
+  }
+
+  async function fetchSofascoreVLeagueStandings(force = false) {
+    const leagueMeta = LEAGUE_MAP["VNM-V.League 1"];
+    const seasonsData = await fetchSofascorePath(
+      `unique-tournament/${leagueMeta.sofascoreId}/seasons`,
+      force
+    );
+    const currentSeason = seasonsData?.seasons?.[0];
+    if (!currentSeason) return null;
+
+    const stdData = await fetchSofascorePath(
+      `unique-tournament/${leagueMeta.sofascoreId}/season/${currentSeason.id}/standings/total`,
+      force
+    );
+    const rowsRaw = stdData?.standings?.[0]?.rows || [];
+    if (rowsRaw.length === 0) return null;
+
+    const rows = rowsRaw.map((r) => {
+      const rank = Number(r.position) || 0;
+      const played = Number(r.matches) || 0;
+      const pts = Number(r.points) || 0;
       const zone = (leagueMeta.zones || []).find((z) => rank >= z.min && rank <= z.max);
-      const recent = (formMap.get((t.Tnm || "").toLowerCase()) || []).slice(-5).join("");
       return {
         rank,
-        teamId: String(t.Tid || ""),
-        name: t.Tnm || "",
-        shortName: getShortClubName(t.Tnm || ""),
-        logo: t.Img ? logoBase + t.Img : "",
+        teamId: String(r.team?.id || ""),
+        name: r.team?.name || "",
+        shortName: getShortClubName(r.team?.name || ""),
+        logo: r.team?.id
+          ? `https://api.sofascore.app/api/v1/team/${r.team.id}/image`
+          : "",
         played,
-        win: Number(t.win) || 0,
-        draw: Number(t.drw) || 0,
-        lose: Number(t.lst) || 0,
-        gf: Number(t.gf) || 0,
-        ga: Number(t.ga) || 0,
-        gd: Number(t.gd) || 0,
+        win: Number(r.wins) || 0,
+        draw: Number(r.draws) || 0,
+        lose: Number(r.losses) || 0,
+        gf: Number(r.scoresFor) || 0,
+        ga: Number(r.scoresAgainst) || 0,
+        gd: (Number(r.scoresFor) || 0) - (Number(r.scoresAgainst) || 0),
         pts,
         ppg: played > 0 ? (pts / played).toFixed(2) : "0.00",
-        form: recent,
+        form: "",
+        elo: null,
         zoneColor: zone?.color || null,
         zoneLabel: zone?.label || "",
       };
@@ -804,33 +754,102 @@ window.SoccerData = (() => {
 
     return {
       leagueKey: leagueMeta.key,
-      seasonLabel: getSeasonLabel(),
+      seasonLabel: currentSeason.year || getSeasonLabel(),
       groups: [{ name: "V.League 1 — VĐQG Việt Nam", rows }],
-      source: "LiveScore V.League Feed",
+      source: "Sofascore (soccerdata)",
+    };
+  }
+
+  async function fetchSofascoreVLeagueMatches(force = false) {
+    const leagueMeta = LEAGUE_MAP["VNM-V.League 1"];
+    const seasonsData = await fetchSofascorePath(
+      `unique-tournament/${leagueMeta.sofascoreId}/seasons`,
+      force
+    );
+    const currentSeason = seasonsData?.seasons?.[0];
+    if (!currentSeason) return { recent: [], upcoming: [] };
+
+    const roundsData = await fetchSofascorePath(
+      `unique-tournament/${leagueMeta.sofascoreId}/season/${currentSeason.id}/rounds`,
+      force
+    );
+    const curRound = roundsData?.currentRound?.round || 1;
+    const targetRounds = [Math.max(1, curRound - 1), curRound, curRound + 1];
+
+    const roundPayloads = await Promise.all(
+      targetRounds.map((r) =>
+        fetchSofascorePath(
+          `unique-tournament/${leagueMeta.sofascoreId}/season/${currentSeason.id}/events/round/${r}`,
+          force
+        )
+      )
+    );
+
+    const events = [];
+    roundPayloads.forEach((p) => {
+      (p?.events || []).forEach((e) => {
+        const statusType = e.status?.type || "notstarted";
+        const isFinished = statusType === "finished";
+        const isLive = statusType === "inprogress";
+        const isUpcoming = !isFinished && !isLive;
+        const ts = (e.startTimestamp || 0) * 1000;
+        events.push({
+          id: `sofa_${e.id}`,
+          sofascoreEventId: e.id,
+          source: "sofascore",
+          leagueKey: leagueMeta.key,
+          leagueName: "V.League 1",
+          leagueShort: "Việt Nam",
+          leagueFlag: "🇻🇳",
+          leagueLogo: "",
+          leaguePriority: leagueMeta.priority,
+          espnSlug: null,
+          dateIso: new Date(ts).toISOString(),
+          timestamp: ts,
+          statusShort: e.status?.description || (isFinished ? "FT" : "NS"),
+          clock: isLive ? `${e.time?.played || ""}'` : "",
+          isLive,
+          isFinished,
+          isUpcoming,
+          venue: "",
+          round: e.roundInfo?.round ? `Vòng ${e.roundInfo.round}` : "",
+          home: {
+            id: String(e.homeTeam?.id || ""),
+            name: e.homeTeam?.name || "",
+            shortName: getShortClubName(e.homeTeam?.name || ""),
+            logo: e.homeTeam?.id
+              ? `https://api.sofascore.app/api/v1/team/${e.homeTeam.id}/image`
+              : "",
+            score: e.homeScore?.current ?? null,
+            form: "",
+            record: "",
+          },
+          away: {
+            id: String(e.awayTeam?.id || ""),
+            name: e.awayTeam?.name || "",
+            shortName: getShortClubName(e.awayTeam?.name || ""),
+            logo: e.awayTeam?.id
+              ? `https://api.sofascore.app/api/v1/team/${e.awayTeam.id}/image`
+              : "",
+            score: e.awayScore?.current ?? null,
+            form: "",
+            record: "",
+          },
+          events: [],
+          odds: null,
+        });
+      });
+    });
+
+    return {
+      recent: events.filter((m) => m.isFinished).sort((a, b) => b.timestamp - a.timestamp),
+      upcoming: events.filter((m) => m.isUpcoming || m.isLive).sort((a, b) => a.timestamp - b.timestamp),
     };
   }
 
   // =========================================================================
-  // 3. FOOTBALL-DATA.CO.UK MATCH HISTORY + xG ENGINE (soccerdata/match_history.py)
+  // 5. MATCHHISTORY ADAPTER (soccerdata/match_history.py -> Football-Data.co.uk)
   // =========================================================================
-  function parseCsv(text) {
-    const clean = text.replace(/^\uFEFF/, "");
-    const lines = clean.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length < 2) return [];
-    const headers = lines[0].split(",").map((h) => h.trim());
-    const rows = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(",");
-      if (cols.length < 6) continue;
-      const obj = {};
-      for (let j = 0; j < headers.length; j++) {
-        obj[headers[j]] = (cols[j] || "").trim();
-      }
-      if (obj.HomeTeam && obj.AwayTeam) rows.push(obj);
-    }
-    return rows;
-  }
-
   function toNum(v) {
     const n = parseFloat(v);
     return Number.isFinite(n) ? n : 0;
@@ -839,7 +858,7 @@ window.SoccerData = (() => {
   const mhInFlight = new Map();
   let mhQueue = Promise.resolve();
 
-  async function fetchMatchHistoryCsv(leagueMeta, force = false) {
+  async function fetchMatchHistoryRows(leagueMeta, force = false) {
     if (!leagueMeta.matchHistory) return null;
     const seasonCode = getMatchHistorySeasonCode();
     const prevSeasonCode = getMatchHistorySeasonCode(getCurrentSeasonYear() - 1);
@@ -853,12 +872,9 @@ window.SoccerData = (() => {
     }
 
     const code = leagueMeta.matchHistory;
-    if (mhInFlight.has(code)) {
-      return mhInFlight.get(code);
-    }
+    if (mhInFlight.has(code)) return mhInFlight.get(code);
 
     const promise = (async () => {
-      // Serialize match-history fetches slightly to avoid upstream burst limits
       await new Promise((resolve) => {
         mhQueue = mhQueue.then(() => new Promise((r) => setTimeout(r, 150))).then(resolve);
       });
@@ -887,7 +903,7 @@ window.SoccerData = (() => {
     return promise;
   }
 
-  function aggregateAnalyticsFromMatches(matches, hasAdvancedStats = false) {
+  function aggregateAnalyticsFromMatches(matches, hasAdvancedStats = false, understatExtras = null, clubEloMap = null) {
     const teamMap = new Map();
     const ensure = (name) => {
       if (!teamMap.has(name)) {
@@ -1027,6 +1043,9 @@ window.SoccerData = (() => {
     const teams = Array.from(teamMap.values())
       .map((t) => {
         const mp = t.mp || 1;
+        const nk = normTeamKey(t.team);
+        const uExtra = understatExtras?.[nk] || understatExtras?.[normTeamKey(t.shortName)] || null;
+        const elo = clubEloMap?.[nk] || clubEloMap?.[normTeamKey(t.shortName)] || null;
         return {
           ...t,
           gd: t.gf - t.ga,
@@ -1037,6 +1056,9 @@ window.SoccerData = (() => {
           xga: +t.xga.toFixed(2),
           xgd: +(t.xg - t.xga).toFixed(2),
           xgDiff: +(t.gf - t.xg).toFixed(2),
+          xpts: uExtra?.xpts ?? null,
+          ppda: uExtra?.ppda ?? null,
+          elo,
           shotsPg: +(t.shots / mp).toFixed(1),
           sotPg: +(t.sot / mp).toFixed(1),
           sotPct: t.shots > 0 ? Math.round((t.sot / t.shots) * 100) : 0,
@@ -1054,6 +1076,8 @@ window.SoccerData = (() => {
     return {
       hasAdvancedStats,
       hasXg: hasAdvancedStats && totalXg > 0,
+      hasElo: teams.some((t) => t.elo !== null),
+      hasUnderstat: teams.some((t) => t.xpts !== null),
       summary: {
         played: matches.length,
         totalGoals,
@@ -1068,7 +1092,7 @@ window.SoccerData = (() => {
         cardsPerMatch: hasAdvancedStats ? +(totalCards / n).toFixed(1) : null,
       },
       teams,
-      matches: [...matches].reverse(), // Newest first
+      matches: [...matches].reverse(),
     };
   }
 
@@ -1076,9 +1100,13 @@ window.SoccerData = (() => {
     const leagueMeta = LEAGUE_MAP[leagueKey];
     if (!leagueMeta) return null;
 
-    // 1. Big-5 European Leagues -> Football-Data.co.uk MatchHistory CSV (with xG, Shots, Corners, Cards, Bet365 Odds!)
+    // 1. Big-5 European Leagues -> MatchHistory (Football-Data.co.uk) + optional Understat + ClubElo
     if (leagueMeta.matchHistory) {
-      const rows = await fetchMatchHistoryCsv(leagueMeta, force);
+      const [rows, understat, clubElo] = await Promise.all([
+        fetchMatchHistoryRows(leagueMeta, force),
+        fetchUnderstatLeague(leagueMeta, force),
+        fetchClubEloMap(force),
+      ]);
       if (rows && rows.length > 0) {
         const matches = rows.map((r) => ({
           date: r.Date,
@@ -1113,161 +1141,78 @@ window.SoccerData = (() => {
           b365ahh: r.B365AHH || "",
           b365aha: r.B365AHA || "",
         }));
-        const analytics = aggregateAnalyticsFromMatches(matches, true);
+        const analytics = aggregateAnalyticsFromMatches(
+          matches,
+          true,
+          understat?.teamExtras || null,
+          clubElo
+        );
+        const sources = ["MatchHistory (Football-Data.co.uk)"];
+        if (analytics.hasUnderstat) sources.push("Understat");
+        if (analytics.hasElo) sources.push("ClubElo");
         return {
           ...analytics,
           leagueKey,
-          source: "Football-Data.co.uk (soccerdata MatchHistory + xG)",
+          source: sources.join(" + "),
         };
       }
     }
 
-    // 2. Vietnam V.League 1 -> Full 182 season matches from LiveScore!
-    if (leagueKey === "VNM-V.League 1") {
-      const stage = await fetchVLeagueRaw(force);
-      if (stage) {
-        const allEvents = (stage.Events || []).map(normalizeVLeagueEvent);
-        const finished = allEvents
-          .filter((m) => m.isFinished && m.home.score !== null && m.away.score !== null)
-          .sort((a, b) => a.timestamp - b.timestamp)
-          .map((m) => {
-            const d = new Date(m.dateIso);
-            const dd = String(d.getDate()).padStart(2, "0");
-            const mm = String(d.getMonth() + 1).padStart(2, "0");
-            const yyyy = d.getFullYear();
-            const hh = String(d.getHours()).padStart(2, "0");
-            const mi = String(d.getMinutes()).padStart(2, "0");
-            return {
-              id: m.id,
-              date: `${dd}/${mm}/${yyyy}`,
-              time: `${hh}:${mi}`,
-              round: m.round,
-              homeTeam: m.home.name,
-              awayTeam: m.away.name,
-              fthg: m.home.score,
-              ftag: m.away.score,
-              hthg: null,
-              htag: null,
-            };
-          });
-        const upcoming = allEvents
-          .filter((m) => m.isUpcoming || m.isLive)
-          .sort((a, b) => a.timestamp - b.timestamp)
-          .slice(0, 21);
-
-        const analytics = aggregateAnalyticsFromMatches(finished, false);
-        return {
-          ...analytics,
-          upcoming,
-          leagueKey,
-          source: "LiveScore V.League 1 (Toàn mùa 2026/27)",
-        };
-      }
-    }
-
-    // 3. Champions League & other ESPN competitions -> Derive team stats from ESPN Standings
-    if (leagueMeta.espn) {
-      const std = await fetchEspnStandings(leagueMeta, force);
-      if (std && std.groups.length > 0) {
-        const allRows = std.groups.flatMap((g) => g.rows);
-        const totalMp = allRows.reduce((s, r) => s + r.played, 0) / 2;
-        const totalGoals = allRows.reduce((s, r) => s + r.gf, 0);
-        const teams = allRows.map((r) => ({
-          team: r.name,
-          shortName: r.shortName,
-          logo: r.logo,
-          mp: r.played,
-          w: r.win,
-          d: r.draw,
-          l: r.lose,
-          pts: r.pts,
-          gf: r.gf,
-          ga: r.ga,
-          gd: r.gd,
-          ppg: Number(r.ppg),
-          gfPg: r.played > 0 ? +(r.gf / r.played).toFixed(2) : 0,
-          gaPg: r.played > 0 ? +(r.ga / r.played).toFixed(2) : 0,
-          recentForm: r.form,
-        }));
-        return {
-          hasAdvancedStats: false,
-          hasXg: false,
-          summary: {
-            played: Math.round(totalMp),
-            totalGoals,
-            goalsPerMatch: totalMp > 0 ? +(totalGoals / totalMp).toFixed(2) : 0,
-            xgPerMatch: null,
-            homeWinPct: null,
-            drawPct: null,
-            awayWinPct: null,
-            over25Pct: null,
-            bttsPct: null,
-            cornersPerMatch: null,
-            cardsPerMatch: null,
-          },
-          teams,
-          matches: [],
-          leagueKey,
-          source: "ESPN Standings & Stats (soccerdata)",
-        };
-      }
+    // 2. Vietnam / UCL / Other ESPN & Sofascore competitions -> Standings-derived team stats
+    const std = await fetchStandings(leagueKey, force);
+    if (std && std.groups.length > 0) {
+      const allRows = std.groups.flatMap((g) => g.rows);
+      const totalMp = allRows.reduce((s, r) => s + r.played, 0) / 2;
+      const totalGoals = allRows.reduce((s, r) => s + r.gf, 0);
+      const teams = allRows.map((r) => ({
+        team: r.name,
+        shortName: r.shortName,
+        logo: r.logo,
+        mp: r.played,
+        w: r.win,
+        d: r.draw,
+        l: r.lose,
+        pts: r.pts,
+        gf: r.gf,
+        ga: r.ga,
+        gd: r.gd,
+        ppg: Number(r.ppg),
+        gfPg: r.played > 0 ? +(r.gf / r.played).toFixed(2) : 0,
+        gaPg: r.played > 0 ? +(r.ga / r.played).toFixed(2) : 0,
+        elo: r.elo || null,
+        recentForm: r.form,
+      }));
+      return {
+        hasAdvancedStats: false,
+        hasXg: false,
+        hasElo: teams.some((t) => t.elo !== null),
+        hasUnderstat: false,
+        summary: {
+          played: Math.round(totalMp),
+          totalGoals,
+          goalsPerMatch: totalMp > 0 ? +(totalGoals / totalMp).toFixed(2) : 0,
+          xgPerMatch: null,
+          homeWinPct: null,
+          drawPct: null,
+          awayWinPct: null,
+          over25Pct: null,
+          bttsPct: null,
+          cornersPerMatch: null,
+          cardsPerMatch: null,
+        },
+        teams,
+        matches: [],
+        leagueKey,
+        source: std.source,
+      };
     }
 
     return null;
   }
 
   // =========================================================================
-  // 4. UNIFIED PUBLIC FACADE
+  // 6. UNIFIED PUBLIC FACADE (100% probberechts/soccerdata)
   // =========================================================================
-  async function fetchMatchesByDate(dateStr, force = false) {
-    // dateStr is YYYY-MM-DD (Vietnam date)
-    const yyyymmdd = dateStr.replace(/-/g, "");
-    // Note: European night matches (00:00-04:00 VN) happen on UTC previous day!
-    // Fetch both yyyymmdd and previous UTC day for ESPN, then filter cleanly by VN local date!
-    const dObj = new Date(`${dateStr}T12:00:00+07:00`);
-    const prevObj = new Date(dObj.getTime() - 24 * 3600 * 1000);
-    const prevYmd = `${prevObj.getFullYear()}${String(prevObj.getMonth() + 1).padStart(2, "0")}${String(prevObj.getDate()).padStart(2, "0")}`;
-
-    const espnLeagues = LEAGUES.filter((l) => l.espn);
-
-    const [espnResults, vleagueStage] = await Promise.all([
-      Promise.all(
-        espnLeagues.map(async (l) => {
-          const [curr, prev] = await Promise.all([
-            fetchEspnScoreboardForLeague(l, yyyymmdd, force),
-            fetchEspnScoreboardForLeague(l, prevYmd, force),
-          ]);
-          const seen = new Set();
-          const merged = [];
-          [...prev, ...curr].forEach((m) => {
-            if (seen.has(m.id)) return;
-            seen.add(m.id);
-            // Convert match kickoff to VN date YYYY-MM-DD
-            const mVnDate = toVietnamDateKey(m.dateIso);
-            if (mVnDate === dateStr) merged.push(m);
-          });
-          return merged;
-        })
-      ),
-      fetchVLeagueRaw(force),
-    ]);
-
-    const allMatches = espnResults.flat();
-
-    if (vleagueStage && Array.isArray(vleagueStage.Events)) {
-      vleagueStage.Events.forEach((e) => {
-        const norm = normalizeVLeagueEvent(e);
-        if (norm.dateStr === dateStr) {
-          allMatches.push(norm);
-        }
-      });
-    }
-
-    // Sort by league priority first, then kickoff timestamp
-    allMatches.sort((a, b) => a.timestamp - b.timestamp || a.leaguePriority - b.leaguePriority);
-    return allMatches;
-  }
-
   function toVietnamDateKey(isoStr) {
     try {
       const d = new Date(isoStr);
@@ -1286,56 +1231,122 @@ window.SoccerData = (() => {
     }
   }
 
-  async function fetchVLeagueRecentAndUpcoming(force = false) {
-    const stage = await fetchVLeagueRaw(force);
-    if (!stage) return { recent: [], upcoming: [] };
-    const events = (stage.Events || []).map(normalizeVLeagueEvent);
-    const recent = events
-      .filter((m) => m.isFinished)
-      .sort((a, b) => b.timestamp - a.timestamp)
-      .slice(0, 14);
-    const upcoming = events
-      .filter((m) => m.isUpcoming || m.isLive)
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .slice(0, 14);
-    return { recent, upcoming };
+  async function fetchMatchesByDate(dateStr, force = false) {
+    const yyyymmdd = dateStr.replace(/-/g, "");
+    const dObj = new Date(`${dateStr}T12:00:00+07:00`);
+    const prevObj = new Date(dObj.getTime() - 24 * 3600 * 1000);
+    const prevYmd = `${prevObj.getFullYear()}${String(prevObj.getMonth() + 1).padStart(2, "0")}${String(prevObj.getDate()).padStart(2, "0")}`;
+
+    const espnLeagues = LEAGUES.filter((l) => l.espn);
+
+    const espnResults = await Promise.all(
+      espnLeagues.map(async (l) => {
+        const [curr, prev] = await Promise.all([
+          fetchEspnScoreboardForLeague(l, yyyymmdd, force),
+          fetchEspnScoreboardForLeague(l, prevYmd, force),
+        ]);
+        const seen = new Set();
+        const merged = [];
+        [...prev, ...curr].forEach((m) => {
+          if (seen.has(m.id)) return;
+          seen.add(m.id);
+          if (toVietnamDateKey(m.dateIso) === dateStr) merged.push(m);
+        });
+        return merged;
+      })
+    );
+
+    const allMatches = espnResults.flat();
+    allMatches.sort((a, b) => a.timestamp - b.timestamp || a.leaguePriority - b.leaguePriority);
+    return allMatches;
   }
 
-  function normTeamKey(name) {
-    return getShortClubName(name || "")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]/g, "");
+  async function fetchVietnamRecentAndUpcoming(force = false) {
+    // 1. Try Sofascore V.League 1 (ID 626) from soccerdata/sofascore.py
+    const sofaData = await fetchSofascoreVLeagueMatches(force);
+    if (sofaData && (sofaData.recent.length > 0 || sofaData.upcoming.length > 0)) {
+      return { ...sofaData, source: "Sofascore V.League 1 (soccerdata)" };
+    }
+    // 2. Fallback to pure ESPN Vietnam/ASEAN competitions (AFF Cup & AFC C2)
+    const affMeta = LEAGUE_MAP["VNM-V.League 1"];
+    const afcMeta = LEAGUE_MAP["AFC-Champions League Two"];
+    const [affSb, afcSb] = await Promise.all([
+      fetchJsonWithFallback([
+        `https://site.api.espn.com/apis/site/v2/sports/soccer/${affMeta.espn}/scoreboard`,
+        `/api/espn-site/apis/site/v2/sports/soccer/${affMeta.espn}/scoreboard`,
+      ]).catch(() => ({ events: [] })),
+      fetchJsonWithFallback([
+        `https://site.api.espn.com/apis/site/v2/sports/soccer/${afcMeta.espn}/scoreboard`,
+        `/api/espn-site/apis/site/v2/sports/soccer/${afcMeta.espn}/scoreboard`,
+      ]).catch(() => ({ events: [] })),
+    ]);
+    const list = [
+      ...(affSb.events || []).map((ev) => normalizeEspnEvent(ev, affMeta)),
+      ...(afcSb.events || []).map((ev) => normalizeEspnEvent(ev, afcMeta)),
+    ].filter(Boolean);
+
+    return {
+      recent: list.filter((m) => m.isFinished).sort((a, b) => b.timestamp - a.timestamp).slice(0, 12),
+      upcoming: list.filter((m) => m.isUpcoming || m.isLive).sort((a, b) => a.timestamp - b.timestamp).slice(0, 12),
+      source: "ESPN AFF Cup & AFC C2 (soccerdata)",
+      sofascoreBlocked: true,
+    };
   }
 
   async function fetchStandings(leagueKey, force = false) {
     const leagueMeta = LEAGUE_MAP[leagueKey];
     if (!leagueMeta) return null;
+
+    // Vietnam: Try Sofascore V.League 1 (soccerdata/sofascore.py) first, fallback to ESPN AFF Cup (soccerdata/espn.py)
     if (leagueKey === "VNM-V.League 1") {
-      return await fetchVLeagueStandings(force);
+      const sofaStd = await fetchSofascoreVLeagueStandings(force);
+      if (sofaStd) return sofaStd;
+      const espnStd = await fetchEspnStandings(leagueMeta, force);
+      if (espnStd) {
+        espnStd.source = "ESPN AFF Championship (soccerdata) • Sofascore V.League đang bị Cloudflare chặn";
+        return espnStd;
+      }
+      return null;
     }
+
     if (leagueMeta.espn) {
       const std = await fetchEspnStandings(leagueMeta, force);
-      // Enrich Big-5 league standings with recent 5-match Form from MatchHistory
       if (std && leagueMeta.matchHistory) {
         try {
-          const analytics = await fetchLeagueAnalytics(leagueKey, force);
-          if (analytics && Array.isArray(analytics.teams)) {
-            const formByKey = new Map();
-            analytics.teams.forEach((t) => {
-              if (t.recentForm) {
-                formByKey.set(normTeamKey(t.team), t.recentForm);
-                formByKey.set(normTeamKey(t.shortName), t.recentForm);
+          const [rows, clubElo] = await Promise.all([
+            fetchMatchHistoryRows(leagueMeta, force),
+            fetchClubEloMap(force),
+          ]);
+          if (rows && rows.length > 0) {
+            const formMap = new Map();
+            const push = (name, res) => {
+              const k = normTeamKey(name);
+              if (!formMap.has(k)) formMap.set(k, []);
+              formMap.get(k).push(res);
+            };
+            rows.forEach((r) => {
+              const hg = toNum(r.FTHG);
+              const ag = toNum(r.FTAG);
+              if (hg > ag) {
+                push(r.HomeTeam, "W");
+                push(r.AwayTeam, "L");
+              } else if (hg < ag) {
+                push(r.HomeTeam, "L");
+                push(r.AwayTeam, "W");
+              } else {
+                push(r.HomeTeam, "D");
+                push(r.AwayTeam, "D");
               }
             });
             std.groups.forEach((g) => {
               g.rows.forEach((r) => {
+                const k1 = normTeamKey(r.shortName);
+                const k2 = normTeamKey(r.name);
                 if (!r.form) {
-                  r.form =
-                    formByKey.get(normTeamKey(r.shortName)) ||
-                    formByKey.get(normTeamKey(r.name)) ||
-                    "";
+                  r.form = (formMap.get(k1) || formMap.get(k2) || []).slice(-5).join("");
+                }
+                if (clubElo) {
+                  r.elo = clubElo[k1] || clubElo[k2] || null;
                 }
               });
             });
@@ -1351,8 +1362,20 @@ window.SoccerData = (() => {
     if (match.source === "espn" && match.espnSlug) {
       return await fetchEspnMatchSummary(match.espnSlug, match.id);
     }
-    if (match.source === "livescore") {
-      return await fetchVLeagueMatchIncidents(match.id);
+    if (match.source === "sofascore" && match.sofascoreEventId) {
+      const inc = await fetchSofascorePath(`event/${match.sofascoreEventId}/incidents`);
+      const timeline = (inc?.incidents || [])
+        .filter((i) => ["goal", "card", "substitution"].includes(i.incidentType))
+        .map((i) => ({
+          clock: `${i.time || 0}'`,
+          type: i.incidentType,
+          text: `${i.player?.name || i.playerIn?.name || "Cầu thủ"} (${i.incidentType})`,
+          scoringPlay: i.incidentType === "goal",
+          isRed: i.incidentClass === "red",
+          isYellow: i.incidentClass === "yellow",
+          isSub: i.incidentType === "substitution",
+        }));
+      return { source: "sofascore", stats: [], rosters: [], timeline, odds: null };
     }
     return null;
   }
@@ -1376,13 +1399,7 @@ window.SoccerData = (() => {
         ]);
         const topTeam = standings?.groups?.[0]?.rows?.[0] || null;
         const secondTeam = standings?.groups?.[0]?.rows?.[1] || null;
-        return {
-          meta,
-          standings,
-          analytics,
-          topTeam,
-          secondTeam,
-        };
+        return { meta, standings, analytics, topTeam, secondTeam };
       })
     );
     return results;
@@ -1392,7 +1409,7 @@ window.SoccerData = (() => {
     SOURCE_HEALTH,
     clearAllCache,
     fetchMatchesByDate,
-    fetchVLeagueRecentAndUpcoming,
+    fetchVLeagueRecentAndUpcoming: fetchVietnamRecentAndUpcoming,
     fetchStandings,
     fetchLeagueAnalytics,
     fetchEspnLeaders,

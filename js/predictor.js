@@ -2,8 +2,8 @@
  * SoccerData AI Match Prediction & Sportsbook Odds Engine
  *
  * Uses live team analytics from probberechts/soccerdata pipelines
- * (xG/xGA from Football-Data.co.uk, Standings & Form from ESPN/LiveScore,
- * Home Advantage, and Market Odds Consensus) to run a Dixon-Coles adjusted
+ * (xG/xGA from Football-Data.co.uk & Understat, Standings/Form from ESPN & Sofascore,
+ * ClubElo ratings, Home Advantage, and Market Odds Consensus) to run a Dixon-Coles adjusted
  * Bivariate Poisson scoreline model (0..6 x 0..6).
  *
  * Produces:

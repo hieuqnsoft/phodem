@@ -13,18 +13,6 @@
     {
       "source": "/api/espn-core/:path*",
       "destination": "https://sports.core.api.espn.com/:path*"
-    },
-    {
-      "source": "/api/livescore/:path*",
-      "destination": "https://prod-public-api.livescore.com/v1/api/app/:path*"
-    },
-    {
-      "source": "/api/clubelo/:path*",
-      "destination": "http://api.clubelo.com/:path*"
-    },
-    {
-      "source": "/api/football-data/:path*",
-      "destination": "https://api.football-data.org/v4/:path*"
     }
   ],
   "headers": [
