@@ -3,8 +3,39 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/api/espn-site/:path*",
+      "destination": "https://site.api.espn.com/:path*"
+    },
+    {
+      "source": "/api/espn-web/:path*",
+      "destination": "https://site.web.api.espn.com/:path*"
+    },
+    {
+      "source": "/api/espn-core/:path*",
+      "destination": "https://sports.core.api.espn.com/:path*"
+    },
+    {
+      "source": "/api/livescore/:path*",
+      "destination": "https://prod-public-api.livescore.com/v1/api/app/:path*"
+    },
+    {
+      "source": "/api/clubelo/:path*",
+      "destination": "http://api.clubelo.com/:path*"
+    },
+    {
       "source": "/api/football-data/:path*",
       "destination": "https://api.football-data.org/v4/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "s-maxage=60, stale-while-revalidate=300"
+        }
+      ]
     }
   ]
 }
