@@ -483,7 +483,7 @@ window.WH_RENDER = (() => {
                   <div class="section-header">
                     <div class="section-title-group">
                       <span class="section-dot"></span>
-                      <h2 class="section-title">V.League 1 — Lịch sắp đá &amp; Kèo 8xbet</h2>
+                      <h2 class="section-title">V.League 1 — Lịch Thi Đấu</h2>
                       <span class="count-badge">${vleagueFallback.upcoming.length} trận</span>
                     </div>
                   </div>
@@ -542,7 +542,7 @@ window.WH_RENDER = (() => {
             <div class="section-header">
               <div class="section-title-group">
                 <span class="section-dot"></span>
-                <h2 class="section-title">Lịch thi đấu &amp; Bảng Kèo 8xbet</h2>
+                <h2 class="section-title">Lịch Thi Đấu</h2>
                 <span class="count-badge">${upcoming.length} trận</span>
               </div>
               <span style="font-size:0.74rem;color:var(--ink-muted)">Bấm ô kèo để xem đủ mốc chấp • Ô xanh = AI ưu tiên</span>

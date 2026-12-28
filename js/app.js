@@ -297,7 +297,7 @@ window.WH_APP = (() => {
       let list = state.matchesByDate.get(state.selectedDate);
       if (!list || force) {
         showLoading(
-          "Đang đồng bộ lịch thi đấu, kèo 8xbet & dự đoán AI...",
+          "Đang đồng bộ lịch thi đấu & dự đoán AI...",
           "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1"
         );
         list = await SD.fetchMatchesByDate(state.selectedDate, force);
