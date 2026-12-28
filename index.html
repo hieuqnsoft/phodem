@@ -7,7 +7,7 @@
     <title>WILLIAM HIEU — Thống Kê Bóng Đá, Lịch Thi Đấu &amp; BXH Trực Tuyến</title>
     <meta
       name="description"
-      content="Nền tảng thống kê bóng đá chuyên sâu theo chuẩn SoccerData: lịch thi đấu, tỷ số trực tiếp, BXH, xG, đội hình và kèo cho Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1 Việt Nam và các giải hàng đầu."
+      content="Nền tảng thống kê bóng đá chuyên sâu theo chuẩn SoccerData: lịch thi đấu, tỷ số trực tiếp, BXH, xG, đội hình và dự đoán AI cho Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1 Việt Nam và các giải hàng đầu."
     />
     <link
       rel="icon"
@@ -23,7 +23,7 @@
       rel="stylesheet"
     />
 
-    <!-- Bespoke Design System -->
+    <!-- UI/UX Pro Max Bespoke Design System -->
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
@@ -32,9 +32,14 @@
       <div class="header-inner">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
-              <polygon points="12 7 16.5 10.2 14.8 15.5 9.2 15.5 7.5 10.2 12 7"></polygon>
+              <polygon points="12 6.8 16.7 10.2 14.9 15.8 9.1 15.8 7.3 10.2 12 6.8"></polygon>
+              <path d="M12 2v4.8"></path>
+              <path d="M21.5 9l-4.8 1.2"></path>
+              <path d="M17.9 20.1l-3-4.3"></path>
+              <path d="M6.1 20.1l3-4.3"></path>
+              <path d="M2.5 9l4.8 1.2"></path>
             </svg>
           </div>
           <div class="brand-text">
@@ -43,20 +48,29 @@
               <span class="brand-tag">SoccerData Hub</span>
             </h1>
             <p class="brand-sub">
-              Ngoại Hạng Anh • Cúp C1 • La Liga • Serie A • V.League 1 Việt Nam
+              Ngoại Hạng Anh · Cúp C1 · La Liga · Serie A · V.League 1 Việt Nam
             </p>
           </div>
         </div>
 
         <div class="header-actions">
-          <span id="season-badge" class="season-pill">Mùa 2026/27</span>
+          <span class="season-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span id="season-badge">Mùa 2026/27</span>
+          </span>
           <button
             id="btn-refresh"
+            type="button"
             class="btn-primary"
             onclick="window.WH_APP.refreshAll()"
             title="Xóa cache và đồng bộ dữ liệu trực tiếp mới nhất"
           >
-            <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
               <path d="M3 3v5h5"></path>
               <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
@@ -67,27 +81,51 @@
         </div>
       </div>
 
-      <!-- Primary Navigation Tabs -->
+      <!-- Primary Navigation Tabs (Desktop) -->
       <nav class="nav-bar" aria-label="Điều hướng chính">
-        <div class="nav-inner no-scrollbar">
-          <button id="nav-matches" class="nav-tab active" onclick="window.WH_APP.switchView('matches')">
-            <span>⚽</span>
+        <div class="nav-inner no-scrollbar" role="tablist">
+          <button id="nav-matches" type="button" role="tab" aria-selected="true" class="nav-tab active" onclick="window.WH_APP.switchView('matches')">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+              <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path>
+            </svg>
             <span>Lịch Thi Đấu</span>
           </button>
-          <button id="nav-ai" class="nav-tab" onclick="window.WH_APP.switchView('ai')">
-            <span>🤖</span>
+          <button id="nav-ai" type="button" role="tab" aria-selected="false" class="nav-tab" onclick="window.WH_APP.switchView('ai')">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+              <path d="M5 19l.9 2.1L8 22l-2.1.9L5 25l-.9-2.1L2 22l2.1-.9L5 19z" transform="translate(0 -3) scale(0.85)"></path>
+            </svg>
             <span>Dự Đoán AI</span>
           </button>
-          <button id="nav-standings" class="nav-tab" onclick="window.WH_APP.switchView('standings')">
-            <span>📊</span>
+          <button id="nav-standings" type="button" role="tab" aria-selected="false" class="nav-tab" onclick="window.WH_APP.switchView('standings')">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
             <span>Bảng Xếp Hạng</span>
           </button>
-          <button id="nav-analytics" class="nav-tab" onclick="window.WH_APP.switchView('analytics')">
-            <span>📈</span>
+          <button id="nav-analytics" type="button" role="tab" aria-selected="false" class="nav-tab" onclick="window.WH_APP.switchView('analytics')">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
             <span>Thống Kê &amp; xG</span>
           </button>
-          <button id="nav-overview" class="nav-tab" onclick="window.WH_APP.switchView('overview')">
-            <span>🌍</span>
+          <button id="nav-overview" type="button" role="tab" aria-selected="false" class="nav-tab" onclick="window.WH_APP.switchView('overview')">
+            <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
             <span>Tổng Quan Đa Giải</span>
           </button>
         </div>
@@ -95,20 +133,20 @@
     </header>
 
     <!-- Main Workspace -->
-    <main class="main-wrap">
+    <main class="main-wrap" id="main-workspace" tabindex="-1">
       <!-- Unified Control Toolbar -->
       <section class="toolbar-card" aria-label="Bộ lọc và tìm kiếm">
         <div class="toolbar-row">
           <!-- Date Controls (Matches view) -->
-          <div id="matches-date-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div id="matches-date-controls" class="date-controls-row">
             <div class="segmented" role="tablist" aria-label="Chọn ngày thi đấu">
-              <button id="date-btn-yesterday" class="seg-btn" onclick="window.WH_APP.setDateMode('yesterday')">
+              <button id="date-btn-yesterday" type="button" role="tab" aria-selected="false" class="seg-btn" onclick="window.WH_APP.setDateMode('yesterday')">
                 Hôm qua
               </button>
-              <button id="date-btn-today" class="seg-btn active" onclick="window.WH_APP.setDateMode('today')">
+              <button id="date-btn-today" type="button" role="tab" aria-selected="true" class="seg-btn active" onclick="window.WH_APP.setDateMode('today')">
                 Hôm nay
               </button>
-              <button id="date-btn-tomorrow" class="seg-btn" onclick="window.WH_APP.setDateMode('tomorrow')">
+              <button id="date-btn-tomorrow" type="button" role="tab" aria-selected="false" class="seg-btn" onclick="window.WH_APP.setDateMode('tomorrow')">
                 Ngày mai
               </button>
             </div>
@@ -123,7 +161,7 @@
 
           <!-- Search Input -->
           <div class="search-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
               <path d="m21 21-4.3-4.3"></path>
             </svg>
@@ -132,32 +170,38 @@
               id="search-input"
               class="search-input"
               placeholder="Tìm CLB (MU, Arsenal, Real, Inter, CAHN...)"
+              aria-label="Tìm kiếm câu lạc bộ hoặc giải đấu"
               oninput="window.WH_APP.handleSearch(this.value)"
             />
           </div>
         </div>
 
         <!-- Priority League Pills + Extended Leagues -->
-        <div id="league-filter-strip" class="league-strip no-scrollbar"></div>
+        <div id="league-filter-strip" class="league-strip no-scrollbar" aria-label="Bộ lọc giải đấu"></div>
       </section>
 
       <!-- Dynamic Content Mount -->
-      <div id="app-content" style="display:flex;flex-direction:column;gap:14px"></div>
+      <div id="app-content" class="app-content-stack" aria-live="polite"></div>
     </main>
 
-    <!-- Match Center Modal (Matchsheet, Timeline, Lineups, Odds, AI Prediction) -->
+    <!-- Match Center Modal (AI Prediction, Odds, Stats, Timeline, Lineups) -->
     <div id="match-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-league-label">
       <div class="modal-panel">
         <div class="modal-header">
-          <div>
-            <div id="modal-league-label" style="font-size:0.84rem;font-weight:700;color:var(--ink-secondary)"></div>
-            <div style="font-size:0.74rem;color:var(--ink-muted);margin-top:2px">Match Center • Kèo Châu Á, Thống Kê &amp; Dự Đoán AI chuẩn SoccerData</div>
+          <div class="modal-header-text">
+            <div id="modal-league-label" class="modal-league-title"></div>
+            <div class="modal-league-sub">Match Center · Kèo Châu Á, Thống Kê &amp; Dự Đoán AI chuẩn SoccerData</div>
           </div>
-          <button class="modal-close" aria-label="Đóng" onclick="window.WH_APP.closeMatchModal()">✕</button>
+          <button id="modal-close-btn" type="button" class="modal-close" aria-label="Đóng hộp thoại" onclick="window.WH_APP.closeMatchModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </div>
 
         <div id="modal-scoreboard" class="modal-scoreboard"></div>
-        <div id="modal-tabs" class="modal-tabs no-scrollbar"></div>
+        <div id="modal-tabs" class="modal-tabs no-scrollbar" role="tablist" aria-label="Danh mục Match Center"></div>
         <div id="modal-body" class="modal-body"></div>
       </div>
     </div>
@@ -165,9 +209,9 @@
     <!-- Footer -->
     <footer class="site-footer">
       <div class="footer-inner">
-        <div>
-          <strong style="color:var(--ink-primary)">WILLIAM HIEU</strong> — Trang thống kê &amp; dự đoán bóng đá AI lấy cảm hứng từ
-          <a href="https://github.com/probberechts/soccerdata" target="_blank" rel="noopener noreferrer" style="color:var(--accent-strong);font-weight:600;text-decoration:none">probberechts/soccerdata</a>
+        <div class="footer-credit">
+          <strong>WILLIAM HIEU</strong> — Nền tảng thống kê &amp; dự đoán bóng đá AI theo chuẩn
+          <a href="https://github.com/probberechts/soccerdata" target="_blank" rel="noopener noreferrer" class="footer-link">probberechts/soccerdata</a>
         </div>
         <div class="source-badges" aria-label="Trạng thái các nguồn SoccerData">
           <span class="source-badge"><span id="src-dot-espn" class="source-dot"></span>ESPN</span>
@@ -181,24 +225,56 @@
 
     <!-- Mobile Fixed Bottom Navigation Bar -->
     <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
-      <button id="mnav-matches" class="mnav-btn active" onclick="window.WH_APP.switchView('matches')">
-        <span class="mnav-icon">⚽</span>
-        <span class="mnav-label">Lịch Thi Đấu</span>
+      <button id="mnav-matches" type="button" class="mnav-btn active" aria-current="page" onclick="window.WH_APP.switchView('matches')">
+        <span class="mnav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </span>
+        <span class="mnav-label">Lịch Đấu</span>
       </button>
-      <button id="mnav-ai" class="mnav-btn" onclick="window.WH_APP.switchView('ai')">
-        <span class="mnav-icon">🤖</span>
+      <button id="mnav-ai" type="button" class="mnav-btn" onclick="window.WH_APP.switchView('ai')">
+        <span class="mnav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+          </svg>
+        </span>
         <span class="mnav-label">AI Dự Đoán</span>
       </button>
-      <button id="mnav-standings" class="mnav-btn" onclick="window.WH_APP.switchView('standings')">
-        <span class="mnav-icon">📊</span>
+      <button id="mnav-standings" type="button" class="mnav-btn" onclick="window.WH_APP.switchView('standings')">
+        <span class="mnav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+            <path d="M4 22h16"></path>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+          </svg>
+        </span>
         <span class="mnav-label">BXH</span>
       </button>
-      <button id="mnav-analytics" class="mnav-btn" onclick="window.WH_APP.switchView('analytics')">
-        <span class="mnav-icon">📈</span>
+      <button id="mnav-analytics" type="button" class="mnav-btn" onclick="window.WH_APP.switchView('analytics')">
+        <span class="mnav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+        </span>
         <span class="mnav-label">Thống Kê</span>
       </button>
-      <button id="mnav-overview" class="mnav-btn" onclick="window.WH_APP.switchView('overview')">
-        <span class="mnav-icon">🌍</span>
+      <button id="mnav-overview" type="button" class="mnav-btn" onclick="window.WH_APP.switchView('overview')">
+        <span class="mnav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+        </span>
         <span class="mnav-label">Đa Giải</span>
       </button>
     </nav>

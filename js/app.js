@@ -41,11 +41,12 @@ window.WH_APP = (() => {
     predictionsByMatchId: new Map(),
     overviewItems: null,
 
-    // Modal state
+    // Modal state & accessible focus restoration
     activeMatch: null,
     activeMatchDetail: null,
     activeMatchPred: null,
     modalTab: "ai",
+    lastFocusedEl: null,
   };
 
   function el(id) {
@@ -54,17 +55,12 @@ window.WH_APP = (() => {
 
   function showLoading(
     title = "Đang đồng bộ dữ liệu SoccerData...",
-    sub = "ESPN • MatchHistory (Football-Data.co.uk) • Understat • ClubElo • Sofascore"
+    sub = "ESPN · MatchHistory (Football-Data.co.uk) · Understat · ClubElo · Sofascore",
+    viewType = state.view
   ) {
     const c = el("app-content");
     if (!c) return;
-    c.innerHTML = `
-      <div class="state-card">
-        <div class="spinner"></div>
-        <h3 class="state-title">${R.esc(title)}</h3>
-        <p class="state-desc">${R.esc(sub)}</p>
-      </div>
-    `;
+    c.innerHTML = R.renderSkeleton(viewType, title, sub);
   }
 
   function updateSourceHealthBadges() {
@@ -132,7 +128,11 @@ window.WH_APP = (() => {
 
     ["yesterday", "today", "tomorrow"].forEach((m) => {
       const btn = el(`date-btn-${m}`);
-      if (btn) btn.classList.toggle("active", state.dateMode === m);
+      if (btn) {
+        const isActive = state.dateMode === m;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      }
     });
     const picker = el("date-picker");
     if (picker) picker.value = state.selectedDate;
@@ -165,21 +165,23 @@ window.WH_APP = (() => {
         key === "all"
           ? currentMatches.length
           : currentMatches.filter((m) => m.leagueKey === key).length;
-      return `<span class="pill-count">(${cnt})</span>`;
+      return `<span class="pill-count">${cnt}</span>`;
     };
 
     const allPill =
       state.view === "matches" || state.view === "ai"
-        ? `<button class="league-pill ${activeKey === "all" ? "active" : ""}" onclick="window.WH_APP.selectLeague('all')">
-             ⚽ Tất cả ${countFor("all")}
+        ? `<button type="button" class="league-pill ${activeKey === "all" ? "active" : ""}" aria-pressed="${activeKey === "all"}" onclick="window.WH_APP.selectLeague('all')">
+             ${R.icon("grid", 13)}
+             <span>Tất cả</span>
+             ${countFor("all")}
            </button>`
         : "";
 
     const featuredPills = featuredLeagues
       .map(
         (l) => `
-      <button class="league-pill ${activeKey === l.key ? "active" : ""}" onclick="window.WH_APP.selectLeague('${l.key}')">
-        <span>${l.flag}</span>
+      <button type="button" class="league-pill ${activeKey === l.key ? "active" : ""}" aria-pressed="${activeKey === l.key}" onclick="window.WH_APP.selectLeague('${l.key}')">
+        <span aria-hidden="true">${l.flag}</span>
         <span>${R.esc(l.shortName)}</span>
         ${countFor(l.key)}
       </button>
@@ -202,7 +204,7 @@ window.WH_APP = (() => {
         : "";
 
     strip.innerHTML = `
-      <span class="strip-label">Ưu tiên:</span>
+      <span class="strip-label">Ưu tiên</span>
       ${allPill}
       ${featuredPills}
       ${otherDropdown}
@@ -211,10 +213,18 @@ window.WH_APP = (() => {
 
   function renderNavTabs() {
     ["matches", "ai", "standings", "analytics", "overview"].forEach((v) => {
+      const isActive = state.view === v;
       const btn = el(`nav-${v}`);
-      if (btn) btn.classList.toggle("active", state.view === v);
+      if (btn) {
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      }
       const mbtn = el(`mnav-${v}`);
-      if (mbtn) mbtn.classList.toggle("active", state.view === v);
+      if (mbtn) {
+        mbtn.classList.toggle("active", isActive);
+        if (isActive) mbtn.setAttribute("aria-current", "page");
+        else mbtn.removeAttribute("aria-current");
+      }
     });
   }
 
@@ -300,7 +310,8 @@ window.WH_APP = (() => {
       if (!list || force) {
         showLoading(
           "Đang đồng bộ lịch thi đấu & dự đoán AI...",
-          "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1"
+          "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1",
+          "matches"
         );
         list = await SD.fetchMatchesByDate(state.selectedDate, force);
         state.matchesByDate.set(state.selectedDate, list);
@@ -334,7 +345,8 @@ window.WH_APP = (() => {
     if (state.view === "ai") {
       showLoading(
         "Đang chạy mô hình AI Dixon-Coles xG cho các giải ưu tiên...",
-        "Tổng hợp dữ liệu xG, BXH, sân nhà/khách và tỷ lệ nhà cái cho 4 ngày tới"
+        "Tổng hợp dữ liệu xG, BXH, sân nhà/khách và tỷ lệ nhà cái cho 4 ngày tới",
+        "ai"
       );
       await ensureLeagueContext([state.simLeague], force);
       const upcomingPredictions = await loadUpcomingForAiHub(force);
@@ -387,7 +399,7 @@ window.WH_APP = (() => {
       const meta = LEAGUE_MAP[key];
       let data = state.standingsByLeague.get(key);
       if (!data || force) {
-        showLoading(`Đang tải Bảng Xếp Hạng ${meta.name}...`);
+        showLoading(`Đang tải Bảng Xếp Hạng ${meta.name}...`, "Nguồn SoccerData chính thức", "standings");
         data = await SD.fetchStandings(key, force);
         if (data) state.standingsByLeague.set(key, data);
       }
@@ -403,7 +415,8 @@ window.WH_APP = (() => {
       if (!data || force) {
         showLoading(
           `Đang phân tích thống kê ${meta.name}...`,
-          "Tính toán xG, Sút trúng đích, Phạt góc, Tài Xỉu, BTTS & Lịch sử kèo"
+          "Tính toán xG, Sút trúng đích, Phạt góc, Tài Xỉu, BTTS & Lịch sử kèo",
+          "analytics"
         );
         data = await SD.fetchLeagueAnalytics(key, force);
         if (data) state.analyticsByLeague.set(key, data);
@@ -441,7 +454,8 @@ window.WH_APP = (() => {
       if (!state.overviewItems || force) {
         showLoading(
           "Đang tổng hợp thống kê đa giải đấu...",
-          "Ngoại Hạng Anh • Cúp C1 • La Liga • Serie A • V.League 1 • Bundesliga • Ligue 1"
+          "Ngoại Hạng Anh · Cúp C1 · La Liga · Serie A · V.League 1 · Bundesliga · Ligue 1",
+          "overview"
         );
         state.overviewItems = await SD.fetchMultiLeagueOverview(force);
       }
@@ -550,7 +564,9 @@ window.WH_APP = (() => {
   }
 
   async function refreshAll() {
+    const btn = el("btn-refresh");
     const icon = el("icon-refresh");
+    if (btn) btn.disabled = true;
     if (icon) icon.classList.add("spin");
     try {
       SD.clearAllCache();
@@ -565,11 +581,12 @@ window.WH_APP = (() => {
       await renderCurrentView(true);
     } finally {
       if (icon) icon.classList.remove("spin");
+      if (btn) btn.disabled = false;
     }
   }
 
   // =========================================================================
-  // MATCH CENTER MODAL
+  // MATCH CENTER MODAL (WAI-ARIA Focus Management)
   // =========================================================================
   function findMatchById(id) {
     for (const list of state.matchesByDate.values()) {
@@ -591,6 +608,7 @@ window.WH_APP = (() => {
   async function openMatchModal(matchId, preferredTab = "ai") {
     const match = findMatchById(matchId);
     if (!match) return;
+    state.lastFocusedEl = document.activeElement;
     state.activeMatch = match;
     state.activeMatchDetail = null;
     state.activeMatchPred =
@@ -600,9 +618,10 @@ window.WH_APP = (() => {
     const backdrop = el("match-modal");
     if (!backdrop) return;
     backdrop.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
 
     const { full } = R.formatVnTime(match.dateIso);
-    el("modal-league-label").textContent = `${match.leagueFlag || "⚽"} ${match.leagueName} • ${full}`;
+    el("modal-league-label").textContent = `${match.leagueFlag ? `${match.leagueFlag} ` : ""}${match.leagueName} · ${full}`;
     el("modal-scoreboard").innerHTML = `
       <div class="team-side home">
         <span class="team-name" style="font-weight:800">${R.esc(match.home.shortName)}</span>
@@ -628,10 +647,13 @@ window.WH_APP = (() => {
       state.modalTab
     );
 
+    // Move keyboard focus into dialog (WAI-ARIA APG)
+    const closeBtn = el("modal-close-btn");
+    if (closeBtn) closeBtn.focus();
+
     try {
       const detail = await SD.fetchMatchDetail(match);
       state.activeMatchDetail = detail || { stats: [], rosters: [], timeline: [], odds: match.odds };
-      // If summary brought richer pickcenter odds, re-calibrate prediction with them
       if (detail?.odds) {
         state.activeMatchPred = computePredictionForMatch(match, detail.odds);
       }
@@ -659,16 +681,16 @@ window.WH_APP = (() => {
 
   function renderModalTabs() {
     const tabs = [
-      { id: "ai", label: "🤖 Dự đoán AI" },
-      { id: "odds", label: "💹 Kèo Cả Trận & Tài Xỉu" },
-      { id: "stats", label: "📊 Thống kê" },
-      { id: "timeline", label: "⏱️ Diễn biến" },
-      { id: "lineups", label: "👥 Đội hình" },
+      { id: "ai", icon: "sparkles", label: "Dự đoán AI" },
+      { id: "odds", icon: "odds", label: "Kèo Cả Trận & Tài Xỉu" },
+      { id: "stats", icon: "chart", label: "Thống kê" },
+      { id: "timeline", icon: "clock", label: "Diễn biến" },
+      { id: "lineups", icon: "users", label: "Đội hình" },
     ];
     el("modal-tabs").innerHTML = tabs
       .map(
         (t) =>
-          `<button class="seg-btn ${state.modalTab === t.id ? "active" : ""}" onclick="window.WH_APP.switchModalTab('${t.id}')">${t.label}</button>`
+          `<button type="button" role="tab" aria-selected="${state.modalTab === t.id}" class="seg-btn ${state.modalTab === t.id ? "active" : ""}" onclick="window.WH_APP.switchModalTab('${t.id}')">${R.icon(t.icon, 14)}<span>${t.label}</span></button>`
       )
       .join("");
   }
@@ -688,7 +710,14 @@ window.WH_APP = (() => {
 
   function closeMatchModal() {
     const backdrop = el("match-modal");
-    if (backdrop) backdrop.classList.add("hidden");
+    if (backdrop && !backdrop.classList.contains("hidden")) {
+      backdrop.classList.add("hidden");
+      document.body.style.overflow = "";
+      if (state.lastFocusedEl && typeof state.lastFocusedEl.focus === "function") {
+        state.lastFocusedEl.focus();
+      }
+      state.lastFocusedEl = null;
+    }
     state.activeMatch = null;
   }
 

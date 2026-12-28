@@ -1,9 +1,11 @@
 /**
- * UI Renderers for WILLIAM HIEU SoccerData Platform.
+ * UI Renderers for WILLIAM HIEU SoccerData Platform (UI/UX Pro Max).
  * Features:
- *  - 8xbet-style 3-column sportsbook fixtures (Kèo Châu Á / Tài Xỉu / Kèo Chính 1X2)
- *  - Dixon-Coles xG AI Match Prediction Cards, Modal Tab & Custom Match Simulator
- *  - Standings, Deep xG Analytics, Splits, Match History, Player Leaders & Multi-League Hub
+ *  - Consistent Lucide SVG Iconography (zero raw emojis in UI chrome)
+ *  - Clean 2-column Fixtures Odds Matrix (Kèo cả trận & Tài / Xỉu)
+ *  - Dixon-Coles xG AI Match Prediction Cards, Simulator & Match Center Modal
+ *  - Standings (left-edge zone indicators), Deep xG Analytics (aria-sort SVG chevrons),
+ *    Splits, Match History, Player Leaders, Multi-League Hub & Shimmer Skeletons
  */
 window.WH_RENDER = (() => {
   const { LEAGUES, LEAGUE_MAP, getShortClubName, isManUnited } = window.WH_CONFIG;
@@ -14,6 +16,72 @@ window.WH_RENDER = (() => {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  // =========================================================================
+  // UNIFIED LUCIDE-STYLE SVG ICON SYSTEM (1.9px stroke, consistent geometry)
+  // =========================================================================
+  const ICON_PATHS = {
+    sparkles:
+      '<path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8L5.4 9.6l4.8-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
+    chart:
+      '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+    trophy:
+      '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    odds:
+      '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    clock:
+      '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    users:
+      '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    ball:
+      '<circle cx="12" cy="12" r="9.5"/><polygon points="12 7.5 16 10.4 14.5 15 9.5 15 8 10.4 12 7.5"/>',
+    pin:
+      '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    flame:
+      '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    swap:
+      '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+    home:
+      '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    plane:
+      '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    history:
+      '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    target:
+      '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    award:
+      '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+    scale:
+      '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+    plug:
+      '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+    calendar:
+      '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    globe:
+      '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    chevronUp: '<path d="m18 15-6-6-6 6"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    chevronsUpDown: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+    sub:
+      '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    arrowDownRight: '<path d="m7 7 10 10"/><path d="M17 7v10H7"/>',
+    arrowUpRight: '<path d="M7 17 17 7"/><path d="M7 7h10v10"/>',
+    shield:
+      '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    info:
+      '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    alert:
+      '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    grid:
+      '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  };
+
+  function icon(name, size = 15, extraClass = "") {
+    const path = ICON_PATHS[name] || ICON_PATHS.info;
+    return `<svg class="ui-icon ${extraClass}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
   }
 
   function formatVnTime(isoStr) {
@@ -46,9 +114,9 @@ window.WH_RENDER = (() => {
     const imgCls = small ? "sb-team-logo" : "team-logo";
     const fbCls = small ? "sb-team-logo-fb" : "team-logo-fallback";
     if (!logo) {
-      return `<div class="${fbCls}">${esc(initials)}</div>`;
+      return `<div class="${fbCls}" aria-hidden="true">${esc(initials)}</div>`;
     }
-    return `<img class="${imgCls}" src="${esc(logo)}" alt="${esc(name)}" loading="lazy" onerror="this.outerHTML='<div class=\\'${fbCls}\\'>${esc(initials)}</div>'" />`;
+    return `<img class="${imgCls}" src="${esc(logo)}" alt="${esc(name)}" loading="lazy" onerror="this.outerHTML='<div class=\\'${fbCls}\\' aria-hidden=\\'true\\'>${esc(initials)}</div>'" />`;
   }
 
   function formDotsHtml(formStr) {
@@ -61,12 +129,143 @@ window.WH_RENDER = (() => {
     if (chars.length === 0) return `<span style="color:var(--ink-faint)">—</span>`;
     const labelMap = { W: "T", D: "H", L: "B" };
     const titleMap = { W: "Thắng", D: "Hòa", L: "Bại" };
-    return `<div class="form-dots">${chars
+    return `<div class="form-dots" aria-label="Phong độ 5 trận gần nhất">${chars
       .map(
         (c) =>
           `<span class="f-dot ${c}" title="${titleMap[c]}">${labelMap[c]}</span>`
       )
       .join("")}</div>`;
+  }
+
+  // =========================================================================
+  // SHIMMER SKELETON LOADERS (Progressive Loading — UI/UX Pro Max)
+  // =========================================================================
+  function renderSkeleton(viewType = "matches", title = "Đang đồng bộ dữ liệu SoccerData...", sub = "") {
+    const statusBar = `
+      <div class="skeleton-status-bar" role="status" aria-live="polite">
+        <div class="spinner" style="width:18px;height:18px;border-width:2.5px;flex-shrink:0"></div>
+        <div style="min-width:0">
+          <strong>${esc(title)}</strong>
+          ${sub ? `<span style="margin-left:6px;color:var(--ink-faint)">${esc(sub)}</span>` : ""}
+        </div>
+      </div>
+    `;
+
+    if (viewType === "standings" || viewType === "analytics") {
+      return `
+        <div class="skeleton-stack">
+          ${statusBar}
+          <div class="kpi-grid">
+            ${[1, 2, 3, 4]
+              .map(
+                () => `
+              <div class="kpi-card">
+                <div class="skel" style="height:11px;width:62%"></div>
+                <div class="skel" style="height:24px;width:48%;margin-top:6px"></div>
+                <div class="skel" style="height:11px;width:75%;margin-top:4px"></div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton-card-head">
+              <div class="skel" style="height:18px;width:220px"></div>
+              <div class="skel" style="height:28px;width:120px"></div>
+            </div>
+            ${[1, 2, 3, 4, 5, 6]
+              .map(
+                () => `
+              <div class="skeleton-row">
+                <div style="display:flex;align-items:center;gap:10px;flex:1">
+                  <div class="skel" style="height:18px;width:24px"></div>
+                  <div class="skel skel-circle" style="height:22px;width:22px"></div>
+                  <div class="skel" style="height:15px;width:130px"></div>
+                </div>
+                <div class="skel" style="height:15px;width:180px"></div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (viewType === "ai" || viewType === "overview") {
+      return `
+        <div class="skeleton-stack">
+          ${statusBar}
+          <div class="overview-grid">
+            ${[1, 2, 3, 4]
+              .map(
+                () => `
+              <div class="skeleton-card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div class="skel" style="height:16px;width:150px"></div>
+                  <div class="skel" style="height:20px;width:70px;border-radius:999px"></div>
+                </div>
+                <div class="skel" style="height:48px;width:100%;border-radius:10px"></div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+                  <div class="skel" style="height:44px"></div>
+                  <div class="skel" style="height:44px"></div>
+                  <div class="skel" style="height:44px"></div>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    // Default: Matches skeleton
+    return `
+      <div class="skeleton-stack">
+        ${statusBar}
+        ${[1, 2]
+          .map(
+            () => `
+          <div class="skeleton-card">
+            <div class="skeleton-card-head">
+              <div style="display:flex;align-items:center;gap:9px">
+                <div class="skel skel-circle" style="height:22px;width:22px"></div>
+                <div class="skel" style="height:16px;width:160px"></div>
+              </div>
+              <div class="skel" style="height:14px;width:170px"></div>
+            </div>
+            ${[1, 2, 3]
+              .map(
+                () => `
+              <div class="skeleton-row">
+                <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+                  <div class="skel" style="height:12px;width:140px"></div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div class="skel skel-circle" style="height:22px;width:22px"></div>
+                    <div class="skel" style="height:15px;width:130px"></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div class="skel skel-circle" style="height:22px;width:22px"></div>
+                    <div class="skel" style="height:15px;width:115px"></div>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:190px;flex-shrink:0">
+                  <div class="skel" style="height:44px;border-radius:10px"></div>
+                  <div class="skel" style="height:44px;border-radius:10px"></div>
+                  <div class="skel" style="height:44px;border-radius:10px"></div>
+                  <div class="skel" style="height:44px;border-radius:10px"></div>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    `;
   }
 
   function renderMuBanner(match) {
@@ -83,7 +282,7 @@ window.WH_RENDER = (() => {
     if (muGoals > oppGoals) {
       return `
         <div class="mu-banner win">
-          <div style="font-size:1.4rem;line-height:1">🎉</div>
+          <div class="mu-banner-icon">${icon("trophy", 16)}</div>
           <div>
             <div class="mu-banner-title">GÁY LÊN ANH EM MANUCIAN! MU CHIẾN THẮNG</div>
             <div>Quỷ Đỏ giành trọn 3 điểm — anh em tự tin bước ra khỏi hang hít thở khí trời nhé!</div>
@@ -94,9 +293,9 @@ window.WH_RENDER = (() => {
     if (muGoals < oppGoals) {
       return `
         <div class="mu-banner lose">
-          <div style="font-size:1.4rem;line-height:1">🦇</div>
+          <div class="mu-banner-icon">${icon("alert", 16)}</div>
           <div>
-            <div class="mu-banner-title" style="color:#f87171">BÁO ĐỘNG ĐỎ: MỜI ANH EM MU VÀO HANG!</div>
+            <div class="mu-banner-title" style="color:#fca5a5">BÁO ĐỘNG ĐỎ: MỜI ANH EM MU VÀO HANG!</div>
             <div>Quỷ Đỏ vừa nhận thất bại — cửa hang đã mở điều hòa hai chiều, mời anh em điểm danh trật tự!</div>
           </div>
         </div>
@@ -104,7 +303,7 @@ window.WH_RENDER = (() => {
     }
     return `
       <div class="mu-banner draw">
-        <div style="font-size:1.4rem;line-height:1">🧣</div>
+        <div class="mu-banner-icon">${icon("shield", 16)}</div>
         <div>
           <div class="mu-banner-title">MU CHIA ĐIỂM: ĐỨNG HÓNG GIÓ CỬA HANG</div>
           <div>1 điểm bỏ túi — tạm thời một chân trong hang, một chân ngoài hang nghe ngóng tình hình nhé!</div>
@@ -114,7 +313,7 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 1. 8XBET-STYLE FIXTURES & LIVE ODDS VIEW (KÈO CHÂU Á + TÀI XỈU + 1X2)
+  // 1. FIXTURES & LIVE ODDS VIEW (2 COLUMNS: KÈO CẢ TRẬN & TÀI / XỈU)
   // =========================================================================
   function renderSportsbookMatchRow(match, pred) {
     const { time, date } = formatVnTime(match.dateIso);
@@ -141,18 +340,17 @@ window.WH_RENDER = (() => {
       awayMl: "-",
     };
 
-    const codeNum = (parseInt(String(match.id).replace(/\D/g, ""), 10) % 899) + 100 || 326;
-
-    let statusHtml = `<span class="mono" style="font-weight:700;color:var(--ink-primary)">${esc(date)} ${esc(time)}</span>`;
+    let statusHtml = `<span class="kickoff-time">${icon("clock", 13)} ${esc(date)} ${esc(time)}</span>`;
     if (match.isLive) {
       statusHtml = `<span class="badge-live">LIVE ${esc(match.clock || match.statusShort)}</span>`;
     } else if (match.isFinished) {
-      statusHtml = `<span class="badge-ft">${esc(match.statusShort || "FT")}</span> <span class="mono">${esc(date)} ${esc(time)}</span>`;
+      statusHtml = `<span class="badge-ft">${esc(match.statusShort || "FT")}</span> <span class="kickoff-time">${esc(date)} ${esc(time)}</span>`;
     }
 
     const aiQuickHtml = pred
-      ? `<button class="ai-quick-pill" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')" title="Xem phân tích dự đoán AI chi tiết">
-           🤖 AI: ${esc(pred.pickSide === "home" ? pred.homeName : pred.pickSide === "away" ? pred.awayName : "Hòa")} ${pred.confidencePct}% • ${esc(pred.bestScore)}
+      ? `<button type="button" class="ai-quick-pill" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')" title="Xem phân tích dự đoán AI chi tiết">
+           ${icon("sparkles", 12)}
+           <span>AI: ${esc(pred.pickSide === "home" ? pred.homeName : pred.pickSide === "away" ? pred.awayName : "Hòa")} ${pred.confidencePct}% · ${esc(pred.bestScore)}</span>
          </button>`
       : "";
 
@@ -162,13 +360,16 @@ window.WH_RENDER = (() => {
         ? `<div class="inline-events">${evs
             .slice(0, 6)
             .map((e) => {
-              const icon = e.type === "red_card" ? "🟥" : "⚽";
+              const glyph =
+                e.type === "red_card"
+                  ? `<span class="card-glyph red" aria-hidden="true"></span>`
+                  : icon("ball", 13);
               const tag = e.penalty ? " (P)" : e.ownGoal ? " (OG)" : "";
-              return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${icon} ${esc(e.player || "Cầu thủ")} <span class="mono">${esc(e.minute)}</span>${tag}</span>`;
+              return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${glyph}<span>${esc(e.player || "Cầu thủ")}</span><span class="mono">${esc(e.minute)}</span>${tag}</span>`;
             })
             .join("")}</div>`
         : match.venue
-          ? `<div class="inline-events" style="color:var(--ink-faint)">🏟️ ${esc(match.venue)}</div>`
+          ? `<div class="inline-events"><span class="venue-meta">${icon("pin", 13)} ${esc(match.venue)}</span></div>`
           : `<div class="inline-events"></div>`;
 
     const aiFavHomeAh = pred && pred.ahPick.startsWith(pred.homeName);
@@ -176,22 +377,19 @@ window.WH_RENDER = (() => {
 
     return `
       <article class="sb-match-row ${isMu ? "is-mu" : ""}" data-match-id="${esc(match.id)}">
-        <!-- Dòng 1: Thời gian, Trạng thái, Chip AI nhanh, Nguồn kèo & Mã trận -->
         <div class="sb-top-bar">
           <div class="sb-top-left">
             ${statusHtml}
-            ${isMu ? `<span class="badge-mu">🔴 MAN UTD</span>` : ""}
+            ${isMu ? `<span class="badge-mu">${icon("shield", 11)} MAN UTD</span>` : ""}
             ${aiQuickHtml}
           </div>
           <div class="sb-top-right">
             <span class="odds-source-chip ${o.isLiveBookmaker ? "live-bookie" : ""}" title="Nguồn tỷ lệ kèo">
-              ${o.isLiveBookmaker ? `✓ ${esc(o.provider)}` : "AI Odds"}
+              ${o.isLiveBookmaker ? `${icon("check", 11)} ${esc(o.provider)}` : "AI Odds"}
             </span>
-            <span class="sb-code-pill">${codeNum}</span>
           </div>
         </div>
 
-        <!-- Dòng 2: 2 Đội bên trái | 3 Cột Kèo chuẩn 8xbet (Cược Chấp | Tài/Xỉu | 1X2) bên phải -->
         <div class="sb-main-grid">
           <div class="sb-teams-col">
             <div class="sb-team-line">
@@ -216,63 +414,70 @@ window.WH_RENDER = (() => {
 
             <div class="sb-draw-meta">
               ${pred ? `<span>xG dự kiến: <strong class="mono">${pred.lambdaHome} – ${pred.lambdaAway}</strong></span>` : ""}
-              ${match.round ? `<span>• ${esc(match.round)}</span>` : ""}
+              ${match.round ? `<span>· ${esc(match.round)}</span>` : ""}
             </div>
           </div>
 
-          <!-- 2 Cột Ô Kèo gọn gàng: Kèo Cả Trận (Chấp) & Tài / Xỉu -->
+          <!-- 2 Cột Kèo: Kèo cả trận & Tài / Xỉu -->
           <div class="sb-odds-grid">
-            <!-- Cột 1: Kèo Cả Trận (Cược Chấp) -->
             <div class="sb-odds-col">
-              <div
+              <button
+                type="button"
                 class="odd-box ${aiFavHomeAh ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem toàn bộ mốc Kèo Cả Trận"
+                title="Xem toàn bộ mốc Kèo Cả Trận"
+                aria-label="Kèo cả trận ${esc(match.home.shortName)} ${esc(o.homeSpreadLabel)}, tỷ lệ ${esc(o.homeSpreadOdd)}"
               >
                 <span class="odd-line">${esc(o.homeSpreadLabel)}</span>
                 <span class="odd-price">${esc(o.homeSpreadOdd)}</span>
-              </div>
-              <div
+              </button>
+              <button
+                type="button"
                 class="odd-box ${pred && !aiFavHomeAh ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem toàn bộ mốc Kèo Cả Trận"
+                title="Xem toàn bộ mốc Kèo Cả Trận"
+                aria-label="Kèo cả trận ${esc(match.away.shortName)} ${esc(o.awaySpreadLabel)}, tỷ lệ ${esc(o.awaySpreadOdd)}"
               >
                 <span class="odd-line">${esc(o.awaySpreadLabel)}</span>
                 <span class="odd-price">${esc(o.awaySpreadOdd)}</span>
-              </div>
+              </button>
             </div>
 
-            <!-- Cột 2: Kèo Tài / Xỉu -->
             <div class="sb-odds-col">
-              <div
+              <button
+                type="button"
                 class="odd-box ${aiFavOver ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem các mốc Tài Xỉu"
+                title="Xem các mốc Tài Xỉu"
+                aria-label="Kèo Tài ${esc(o.overUnderLabel)}, tỷ lệ ${esc(o.overOdd)}"
               >
                 <span class="odd-line">Tài ${esc(o.overUnderLabel)}</span>
                 <span class="odd-price">${esc(o.overOdd)}</span>
-              </div>
-              <div
+              </button>
+              <button
+                type="button"
                 class="odd-box ${pred && !aiFavOver ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
-                title="Bấm xem các mốc Tài Xỉu"
+                title="Xem các mốc Tài Xỉu"
+                aria-label="Kèo Xỉu ${esc(o.overUnderLabel)}, tỷ lệ ${esc(o.underOdd)}"
               >
                 <span class="odd-line">Xỉu ${esc(o.overUnderLabel)}</span>
                 <span class="odd-price">${esc(o.underOdd)}</span>
-              </div>
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- Footer: Sự kiện + Nút Dự đoán AI & Chi tiết -->
         <div class="sb-footer-bar">
           ${inlineEventsHtml}
           <div class="sb-actions">
-            <button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
-              🤖 Dự đoán AI
+            <button type="button" class="btn-detail accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
+              ${icon("sparkles", 13)}
+              <span>Dự đoán AI</span>
             </button>
-            <button class="btn-detail" style="color:var(--ink-secondary)" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
-              📊 Chi tiết
+            <button type="button" class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+              ${icon("chart", 13)}
+              <span>Chi tiết</span>
             </button>
           </div>
         </div>
@@ -298,13 +503,16 @@ window.WH_RENDER = (() => {
         ? `<div class="inline-events">${evs
             .slice(0, 6)
             .map((e) => {
-              const icon = e.type === "red_card" ? "🟥" : "⚽";
+              const glyph =
+                e.type === "red_card"
+                  ? `<span class="card-glyph red" aria-hidden="true"></span>`
+                  : icon("ball", 13);
               const tag = e.penalty ? " (P)" : e.ownGoal ? " (OG)" : "";
-              return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${icon} ${esc(e.player || "Cầu thủ")} <span class="mono">${esc(e.minute)}</span>${tag}</span>`;
+              return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${glyph}<span>${esc(e.player || "Cầu thủ")}</span><span class="mono">${esc(e.minute)}</span>${tag}</span>`;
             })
             .join("")}</div>`
         : match.venue
-          ? `<div class="inline-events" style="color:var(--ink-faint)">🏟️ ${esc(match.venue)}</div>`
+          ? `<div class="inline-events"><span class="venue-meta">${icon("pin", 13)} ${esc(match.venue)}</span></div>`
           : `<div class="inline-events"></div>`;
 
     return `
@@ -312,11 +520,11 @@ window.WH_RENDER = (() => {
         <div class="match-top">
           <div class="match-top-left">
             <span class="badge-ft">${esc(match.statusShort || "FT")}</span>
-            <span class="mono">${esc(date)} ${esc(time)}</span>
-            ${match.round ? `<span style="color:var(--ink-faint)">• ${esc(match.round)}</span>` : ""}
-            ${isMu ? `<span class="badge-mu">🔴 MAN UTD</span>` : ""}
+            <span class="kickoff-time">${esc(date)} ${esc(time)}</span>
+            ${match.round ? `<span style="color:var(--ink-faint)">· ${esc(match.round)}</span>` : ""}
+            ${isMu ? `<span class="badge-mu">${icon("shield", 11)} MAN UTD</span>` : ""}
           </div>
-          ${pred ? `<span style="font-size:0.72rem;color:var(--ink-faint)">xG mô hình: ${pred.lambdaHome}–${pred.lambdaAway}</span>` : ""}
+          ${pred ? `<span style="font-size:0.73rem;color:var(--ink-faint)">xG mô hình: <strong class="mono" style="color:var(--ink-secondary)">${pred.lambdaHome}–${pred.lambdaAway}</strong></span>` : ""}
         </div>
 
         <div class="match-body">
@@ -346,11 +554,13 @@ window.WH_RENDER = (() => {
         <div class="match-footer">
           ${inlineEventsHtml}
           <div class="sb-actions">
-            <button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
-              📊 Thống kê &amp; Đội hình
+            <button type="button" class="btn-detail accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+              ${icon("chart", 13)}
+              <span>Thống kê &amp; Đội hình</span>
             </button>
-            <button class="btn-detail" style="color:var(--ink-secondary)" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')">
-              💹 Kèo
+            <button type="button" class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')">
+              ${icon("odds", 13)}
+              <span>Kèo</span>
             </button>
           </div>
         </div>
@@ -369,7 +579,7 @@ window.WH_RENDER = (() => {
           meta: LEAGUE_MAP[m.leagueKey] || {
             key: m.leagueKey,
             name: m.leagueName,
-            flag: m.leagueFlag || "⚽",
+            flag: m.leagueFlag || "",
             logo: m.leagueLogo || "",
             priority: m.leaguePriority || 99,
           },
@@ -396,8 +606,9 @@ window.WH_RENDER = (() => {
                <span>Kèo cả trận</span>
                <span>Tài / Xỉu</span>
              </div>`
-          : `<button class="btn-secondary" style="padding:4px 10px;font-size:0.74rem" onclick="window.WH_APP.jumpToLeagueStats('${esc(g.meta.key)}')">
-               Thống kê giải →
+          : `<button type="button" class="btn-secondary" style="padding:4px 10px;min-height:28px;font-size:0.74rem" onclick="window.WH_APP.jumpToLeagueStats('${esc(g.meta.key)}')">
+               <span>Thống kê giải</span>
+               ${icon("arrowRight", 13)}
              </button>`;
 
         return `
@@ -407,7 +618,9 @@ window.WH_RENDER = (() => {
                 ${
                   g.meta.logo
                     ? `<img class="league-crest" src="${esc(g.meta.logo)}" alt="${esc(g.meta.name)}" onerror="this.style.display='none'" />`
-                    : `<span style="font-size:1.1rem">${g.meta.flag || "⚽"}</span>`
+                    : g.meta.flag
+                      ? `<span class="league-flag" aria-hidden="true">${g.meta.flag}</span>`
+                      : icon("trophy", 17)
                 }
                 <span class="league-name">${esc(g.meta.name)}</span>
                 <span class="league-meta-tag">${rows.length}</span>
@@ -446,7 +659,8 @@ window.WH_RENDER = (() => {
       ) {
         return `
           <div class="alert-banner info">
-            <span>🇻🇳 Nguồn <strong>${esc(vleagueFallback.source || "SoccerData")}</strong>${vleagueFallback.sofascoreBlocked ? " (Sofascore V.League 1 tạm bị Cloudflare 403 — tự động hiển thị AFF Cup & AFC C2 từ ESPN)" : ""}:</span>
+            ${icon("info", 16)}
+            <span>🇻🇳 Nguồn <strong>${esc(vleagueFallback.source || "SoccerData")}</strong>${vleagueFallback.sofascoreBlocked ? " (Sofascore V.League 1 tạm bị Cloudflare 403 — tự động hiển thị AFF Cup & AFC C2 từ ESPN)" : ""}</span>
           </div>
           ${
             vleagueFallback.upcoming.length > 0
@@ -468,7 +682,7 @@ window.WH_RENDER = (() => {
                   <div class="section-header">
                     <div class="section-title-group">
                       <span class="section-dot finished"></span>
-                      <h2 class="section-title">V.League 1 — Kết quả gần nhất</h2>
+                      <h2 class="section-title">Việt Nam — Kết quả gần nhất</h2>
                       <span class="count-badge">${vleagueFallback.recent.length} trận</span>
                     </div>
                   </div>
@@ -480,10 +694,10 @@ window.WH_RENDER = (() => {
       }
       return `
         <div class="state-card">
-          <div style="font-size:2rem">📭</div>
+          <div class="state-icon-circle">${icon("calendar", 22)}</div>
           <h3 class="state-title">Không có trận đấu nào trong ngày này</h3>
           <p class="state-desc">
-            Hãy chuyển sang <strong>Ngày mai</strong>, chọn ngày khác trên lịch hoặc mở tab <strong>🤖 Dự Đoán AI</strong> để xem toàn bộ lịch sắp tới &amp; giả lập bất kỳ cặp đấu nào.
+            Hãy chuyển sang <strong>Ngày mai</strong>, chọn ngày khác trên lịch hoặc mở tab <strong>Dự Đoán AI</strong> để xem lịch sắp tới và giả lập bất kỳ cặp đấu nào.
           </p>
         </div>
       `;
@@ -499,7 +713,7 @@ window.WH_RENDER = (() => {
             <div class="section-header">
               <div class="section-title-group">
                 <span class="section-dot live"></span>
-                <h2 class="section-title">Đang diễn ra trực tiếp — Kèo Live</h2>
+                <h2 class="section-title">Đang diễn ra trực tiếp</h2>
                 <span class="count-badge">${live.length} trận</span>
               </div>
             </div>
@@ -516,7 +730,7 @@ window.WH_RENDER = (() => {
                 <h2 class="section-title">Lịch Thi Đấu</h2>
                 <span class="count-badge">${upcoming.length} trận</span>
               </div>
-              <span style="font-size:0.74rem;color:var(--ink-muted)">Bấm ô kèo để xem đủ mốc chấp • Ô xanh = AI ưu tiên</span>
+              <span class="section-hint">Chạm ô kèo để xem đủ mốc · Chấm xanh = AI ưu tiên</span>
             </div>
             ${renderLeagueMatchGroups(upcoming, predictionsMap, true)}
           </div>`
@@ -554,60 +768,57 @@ window.WH_RENDER = (() => {
           <span>
             ${meta?.leagueFlag ? `${meta.leagueFlag} ` : ""}
             <strong style="color:var(--ink-primary)">${esc(meta?.leagueName || pred.leagueName || "Giả lập AI")}</strong>
-            ${time ? ` • <span class="mono">${esc(date)} ${esc(time)}</span>` : ""}
+            ${time ? ` · <span class="mono">${esc(date)} ${esc(time)}</span>` : ""}
           </span>
-          <div style="display:flex;gap:5px;align-items:center">
-            ${pred.valueBet ? `<span class="value-badge">🔥 Value +${pred.valueBet.edgePct}%</span>` : ""}
-            <span class="conf-badge ${pred.confidenceLevel}">Độ tin cậy: ${esc(pred.confidence)}</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            ${pred.valueBet ? `<span class="value-badge">${icon("flame", 11)} Value +${pred.valueBet.edgePct}%</span>` : ""}
+            <span class="conf-badge ${pred.confidenceLevel}">Tin cậy: ${esc(pred.confidence)}</span>
           </div>
         </div>
 
-        <!-- Matchup Header + xG -->
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+        <div class="ai-matchup-row">
+          <div class="ai-team-col">
             ${meta?.homeLogo ? teamLogoHtml(meta.homeLogo, pred.homeName, true) : ""}
             <div style="min-width:0">
-              <div style="font-weight:800;font-size:0.96rem;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pred.homeName)}</div>
-              <div style="font-size:0.72rem;color:var(--ink-muted)">xG: <strong class="mono">${pred.lambdaHome}</strong></div>
+              <div class="ai-team-name" title="${esc(pred.homeName)}">${esc(pred.homeName)}</div>
+              <div class="ai-team-xg">xG: <strong class="mono">${pred.lambdaHome}</strong></div>
             </div>
           </div>
 
-          <div style="text-align:center;flex-shrink:0">
-            <div class="score-pill finished" style="padding:4px 12px;font-size:0.92rem">${esc(pred.bestScore)}</div>
-            <div style="font-size:0.66rem;color:var(--ink-muted);margin-top:2px">Tỷ số AI</div>
+          <div class="ai-score-box">
+            <div class="score-pill finished" style="padding:4px 13px;font-size:0.92rem">${esc(pred.bestScore)}</div>
+            <div class="ai-score-caption">Tỷ số AI</div>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex:1;text-align:right">
+          <div class="ai-team-col away">
             <div style="min-width:0">
-              <div style="font-weight:800;font-size:0.96rem;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pred.awayName)}</div>
-              <div style="font-size:0.72rem;color:var(--ink-muted)">xG: <strong class="mono">${pred.lambdaAway}</strong></div>
+              <div class="ai-team-name" title="${esc(pred.awayName)}">${esc(pred.awayName)}</div>
+              <div class="ai-team-xg">xG: <strong class="mono">${pred.lambdaAway}</strong></div>
             </div>
             ${meta?.awayLogo ? teamLogoHtml(meta.awayLogo, pred.awayName, true) : ""}
           </div>
         </div>
 
-        <!-- 1X2 Probability Bar -->
         <div>
-          <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--ink-muted);margin-bottom:4px">
-            <span>Chủ thắng (${pred.homePct}%)</span>
-            <span>Hòa (${pred.drawPct}%)</span>
-            <span>Khách thắng (${pred.awayPct}%)</span>
+          <div class="ai-prob-head">
+            <span>Chủ thắng <strong class="mono">${pred.homePct}%</strong></span>
+            <span>Hòa <strong class="mono">${pred.drawPct}%</strong></span>
+            <span>Khách thắng <strong class="mono">${pred.awayPct}%</strong></span>
           </div>
-          <div class="ai-prob-bar">
+          <div class="ai-prob-bar" role="img" aria-label="Xác suất Chủ thắng ${pred.homePct}%, Hòa ${pred.drawPct}%, Khách thắng ${pred.awayPct}%">
             <div class="ai-prob-seg home" style="width:${pred.homePct}%">${pred.homePct >= 14 ? `${pred.homePct}%` : ""}</div>
             <div class="ai-prob-seg draw" style="width:${pred.drawPct}%">${pred.drawPct >= 14 ? `${pred.drawPct}%` : ""}</div>
             <div class="ai-prob-seg away" style="width:${pred.awayPct}%">${pred.awayPct >= 14 ? `${pred.awayPct}%` : ""}</div>
           </div>
         </div>
 
-        <!-- 4 AI Picks Grid -->
         <div class="ai-picks-grid">
-          <div class="ai-pick-box">
+          <div class="ai-pick-box primary">
             <div class="ai-pick-lbl">Kèo Chính (1X2)</div>
-            <div class="ai-pick-val" style="color:var(--accent-strong)">${esc(pred.pick1x2)}</div>
+            <div class="ai-pick-val">${esc(pred.pick1x2)}</div>
           </div>
           <div class="ai-pick-box">
-            <div class="ai-pick-lbl">Kèo Châu Á</div>
+            <div class="ai-pick-lbl">Kèo Cả Trận (Chấp)</div>
             <div class="ai-pick-val">${esc(pred.ahPick)}</div>
           </div>
           <div class="ai-pick-box">
@@ -620,30 +831,27 @@ window.WH_RENDER = (() => {
           </div>
         </div>
 
-        <!-- Top 5 Exact Scorelines -->
         <div>
-          <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;color:var(--ink-muted);margin-bottom:5px">Top 5 tỷ số có xác suất cao nhất</div>
+          <div class="score-chips-label">Top 5 tỷ số có xác suất cao nhất</div>
           <div class="score-chips">
             ${pred.topScores
               .map(
                 (s, i) =>
-                  `<span class="score-chip ${i === 0 ? "top" : ""}">${esc(s.score)} <span style="opacity:0.72">(${s.pct}%)</span></span>`
+                  `<span class="score-chip ${i === 0 ? "top" : ""}">${esc(s.score)} <span style="opacity:0.74">(${s.pct}%)</span></span>`
               )
               .join("")}
           </div>
         </div>
 
-        <!-- Tactical Reasoning -->
         <ul class="ai-reasons">
           ${pred.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}
         </ul>
 
-        <!-- Odds Footer -->
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--border-subtle);font-size:0.74rem;color:var(--ink-muted);flex-wrap:wrap">
-          <span class="mono">Chấp ${esc(o.homeSpreadLabel)} (${esc(o.homeSpreadOdd)}) • T/X ${esc(o.overUnderLabel)} • 1X2: ${esc(o.homeMl)}/${esc(o.drawMl)}/${esc(o.awayMl)}</span>
+        <div class="ai-card-footer">
+          <span class="mono">Chấp ${esc(o.homeSpreadLabel)} (${esc(o.homeSpreadOdd)}) · T/X ${esc(o.overUnderLabel)} (${esc(o.overOdd)}/${esc(o.underOdd)})</span>
           ${
             meta?.matchId
-              ? `<button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(meta.matchId)}', 'odds')">Bảng kèo chi tiết →</button>`
+              ? `<button type="button" class="btn-detail accent" onclick="window.WH_APP.openMatchModal('${esc(meta.matchId)}', 'odds')"><span>Bảng kèo chi tiết</span>${icon("arrowRight", 13)}</button>`
               : `<span class="brand-tag">${pred.usedXg ? "xG Dixon-Coles" : "Poisson + BXH"}</span>`
           }
         </div>
@@ -667,11 +875,14 @@ window.WH_RENDER = (() => {
 
     const simulatorHtml = `
       <section class="ai-simulator-card">
-        <div>
-          <h2 class="table-title">🤖 Giả Lập &amp; Dự Đoán Kết Quả Bằng AI (SoccerData Dixon-Coles xG)</h2>
-          <p class="table-sub">
-            Kết hợp dữ liệu thật mùa 2026/27: Expected Goals (xG/xGA), phân tách Sân nhà/Sân khách, phong độ 5 trận gần nhất và tỷ lệ nhà cái để tính ma trận xác suất tỷ số.
-          </p>
+        <div class="ai-sim-header">
+          <div class="ai-sim-icon-badge">${icon("sparkles", 18)}</div>
+          <div>
+            <h2 class="table-title">Giả Lập &amp; Dự Đoán Kết Quả Bằng AI (Dixon-Coles xG)</h2>
+            <p class="table-sub">
+              Kết hợp dữ liệu thật mùa 2026/27: Expected Goals (xG/xGA), phân tách Sân nhà/Sân khách, phong độ 5 trận gần nhất và tỷ lệ nhà cái.
+            </p>
+          </div>
         </div>
 
         <div class="ai-sim-controls">
@@ -711,8 +922,9 @@ window.WH_RENDER = (() => {
             </select>
           </div>
 
-          <button class="btn-primary" style="height:37px" onclick="window.WH_APP.swapSimTeams()">
-            ⇄ Đổi sân
+          <button type="button" class="btn-primary" style="min-height:40px" onclick="window.WH_APP.swapSimTeams()">
+            ${icon("swap", 15)}
+            <span>Đổi sân</span>
           </button>
         </div>
 
@@ -743,7 +955,7 @@ window.WH_RENDER = (() => {
             <h2 class="section-title">Dự Đoán AI Các Trận Sắp Diễn Ra</h2>
             <span class="count-badge">${list.length} trận</span>
           </div>
-          <span style="font-size:0.74rem;color:var(--ink-muted)">Sắp xếp theo giải ưu tiên &amp; độ tin cậy AI</span>
+          <span class="section-hint">Sắp xếp theo giải ưu tiên &amp; độ tin cậy mô hình</span>
         </div>
 
         ${
@@ -763,9 +975,9 @@ window.WH_RENDER = (() => {
                    .join("")}
                </div>`
             : `<div class="state-card">
-                 <div style="font-size:2rem">🤖</div>
+                 <div class="state-icon-circle">${icon("sparkles", 22)}</div>
                  <h3 class="state-title">Chưa có trận sắp đá cho bộ lọc này trong 3 ngày tới</h3>
-                 <p class="state-desc">Bạn vẫn có thể dùng công cụ <strong>Giả lập AI</strong> ở ngay phía trên để dự đoán bất kỳ cặp đấu nào trong mùa giải!</p>
+                 <p class="state-desc">Bạn vẫn có thể dùng công cụ <strong>Giả lập AI</strong> ở ngay phía trên để dự đoán bất kỳ cặp đấu nào trong mùa giải.</p>
                </div>`
         }
       </div>
@@ -775,13 +987,13 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 3. STANDINGS VIEW
+  // 3. STANDINGS VIEW (Editorial Left-Edge Zone Strip)
   // =========================================================================
   function renderStandingsView(standingsData, leagueMeta, searchQuery) {
     if (!standingsData || !standingsData.groups || standingsData.groups.length === 0) {
       return `
         <div class="state-card">
-          <div style="font-size:2rem">📊</div>
+          <div class="state-icon-circle">${icon("trophy", 22)}</div>
           <h3 class="state-title">Chưa có bảng xếp hạng cho ${esc(leagueMeta.name)}</h3>
           <p class="state-desc">Giải đấu này có thể đang trong giai đoạn đấu cúp loại trực tiếp hoặc chưa khởi tranh mùa mới.</p>
         </div>
@@ -802,23 +1014,23 @@ window.WH_RENDER = (() => {
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">Đội dẫn đầu</div>
-          <div class="kpi-value" style="font-size:1.1rem">${esc(leader?.shortName || "—")}</div>
-          <div class="kpi-sub num">${leader ? `${leader.pts} điểm • ${leader.played} trận` : ""}</div>
+          <div class="kpi-value" style="font-size:1.12rem">${esc(leader?.shortName || "—")}</div>
+          <div class="kpi-sub num">${leader ? `${leader.pts} điểm · ${leader.played} trận` : ""}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Hàng công mạnh nhất</div>
-          <div class="kpi-value" style="font-size:1.1rem">${esc(bestAttack?.shortName || "—")}</div>
+          <div class="kpi-value" style="font-size:1.12rem">${esc(bestAttack?.shortName || "—")}</div>
           <div class="kpi-sub num">${bestAttack ? `${bestAttack.gf} bàn thắng` : ""}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Hàng thủ chắc nhất</div>
-          <div class="kpi-value" style="font-size:1.1rem">${esc(bestDefense?.shortName || "—")}</div>
+          <div class="kpi-value" style="font-size:1.12rem">${esc(bestDefense?.shortName || "—")}</div>
           <div class="kpi-sub num">${bestDefense ? `Chỉ thủng ${bestDefense.ga} bàn` : ""}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Bàn thắng TB / Trận</div>
           <div class="kpi-value num">${avgGoals}</div>
-          <div class="kpi-sub num">${Math.round(totalGames)} trận • ${totalGoals} bàn</div>
+          <div class="kpi-sub num">${Math.round(totalGames)} trận · ${totalGoals} bàn</div>
         </div>
       </div>
     `;
@@ -840,14 +1052,14 @@ window.WH_RENDER = (() => {
           .map((r) => {
             const gdStr = r.gd > 0 ? `+${r.gd}` : `${r.gd}`;
             const gdClass = r.gd > 0 ? "pos-val" : r.gd < 0 ? "neg-val" : "";
-            const badgeStyle = r.zoneColor
-              ? `background:${r.zoneColor};color:#fff;`
-              : "";
             const muRow = isManUnited(r.name);
             return `
-              <tr style="${muRow ? "background:var(--mu-bg)" : ""}">
+              <tr class="${muRow ? "mu-table-row" : ""}">
                 <td class="num">
-                  <span class="rank-cell ${r.zoneColor ? "zone" : ""}" style="${badgeStyle}" title="${esc(r.zoneLabel)}">${r.rank}</span>
+                  <span class="rank-wrap" title="${esc(r.zoneLabel || "")}">
+                    ${r.zoneColor ? `<span class="rank-zone-bar" style="background:${r.zoneColor}" aria-hidden="true"></span>` : ""}
+                    <span>${r.rank}</span>
+                  </span>
                 </td>
                 <td class="left">
                   <div class="team-cell">
@@ -871,18 +1083,20 @@ window.WH_RENDER = (() => {
           .join("");
 
         return `
-          <div class="table-card" style="margin-bottom:14px">
+          <div class="table-card">
             <div class="table-head-bar">
               <div>
                 <h2 class="table-title">
-                  <span>${leagueMeta.flag}</span>
+                  <span aria-hidden="true">${leagueMeta.flag}</span>
                   <span>${esc(standingsData.groups.length > 1 ? `${leagueMeta.name} — ${group.name}` : `Bảng Xếp Hạng ${leagueMeta.name}`)}</span>
                   <span class="brand-tag">${esc(standingsData.seasonLabel)}</span>
                 </h2>
                 <p class="table-sub">Nguồn: ${esc(standingsData.source)}</p>
               </div>
-              <button class="btn-secondary" onclick="window.WH_APP.jumpToLeagueStats('${esc(leagueMeta.key)}')">
-                📈 Xem phân tích chuyên sâu →
+              <button type="button" class="btn-secondary" onclick="window.WH_APP.jumpToLeagueStats('${esc(leagueMeta.key)}')">
+                ${icon("chart", 14)}
+                <span>Phân tích chuyên sâu</span>
+                ${icon("arrowRight", 13)}
               </button>
             </div>
             <div class="table-scroll">
@@ -919,7 +1133,7 @@ window.WH_RENDER = (() => {
                         )
                         .join("")}
                     </div>
-                    <span>T: Thắng • H: Hòa • B: Bại • HS: Hiệu số</span>
+                    <span>T: Thắng · H: Hòa · B: Bại · HS: Hiệu số</span>
                   </div>`
                 : ""
             }
@@ -932,7 +1146,7 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 4. FULL LEAGUE ANALYTICS VIEW
+  // 4. FULL LEAGUE ANALYTICS VIEW (SVG Sort Chevrons + aria-sort)
   // =========================================================================
   function renderAnalyticsView({
     leagueMeta,
@@ -946,7 +1160,7 @@ window.WH_RENDER = (() => {
     if (!analytics) {
       return `
         <div class="state-card">
-          <div style="font-size:2rem">📈</div>
+          <div class="state-icon-circle">${icon("chart", 22)}</div>
           <h3 class="state-title">Không thể tải dữ liệu thống kê cho ${esc(leagueMeta.name)}</h3>
           <p class="state-desc">Vui lòng bấm <strong>Làm mới</strong> hoặc thử lại sau ít giây.</p>
         </div>
@@ -1001,11 +1215,11 @@ window.WH_RENDER = (() => {
         ? `
       <div class="dist-bar-wrap">
         <div class="dist-bar-head">
-          <span>🏠 Chủ nhà thắng: <strong class="num">${s.homeWinPct}%</strong></span>
-          <span>🤝 Hòa: <strong class="num">${s.drawPct}%</strong></span>
-          <span>✈️ Đội khách thắng: <strong class="num">${s.awayWinPct}%</strong></span>
+          <span class="dist-legend-item"><span class="dist-swatch home"></span>${icon("home", 13)} Chủ nhà thắng: <strong class="num">${s.homeWinPct}%</strong></span>
+          <span class="dist-legend-item"><span class="dist-swatch draw"></span>Hòa: <strong class="num">${s.drawPct}%</strong></span>
+          <span class="dist-legend-item"><span class="dist-swatch away"></span>${icon("plane", 13)} Đội khách thắng: <strong class="num">${s.awayWinPct}%</strong></span>
         </div>
-        <div class="dist-bar">
+        <div class="dist-bar" role="img" aria-label="Phân bổ kết quả: Chủ thắng ${s.homeWinPct}%, Hòa ${s.drawPct}%, Khách thắng ${s.awayWinPct}%">
           <div class="dist-seg home" style="width:${s.homeWinPct}%"></div>
           <div class="dist-seg draw" style="width:${s.drawPct}%"></div>
           <div class="dist-seg away" style="width:${s.awayWinPct}%"></div>
@@ -1016,28 +1230,32 @@ window.WH_RENDER = (() => {
 
     const subTabsHtml = `
       <div class="toolbar-row">
-        <div class="segmented">
-          <button class="seg-btn ${subTab === "teams" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('teams')">
-            📊 Thống kê đội bóng ${analytics.hasXg ? "& xG" : ""}
+        <div class="segmented" role="tablist" aria-label="Danh mục thống kê giải đấu">
+          <button type="button" role="tab" aria-selected="${subTab === "teams"}" class="seg-btn ${subTab === "teams" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('teams')">
+            ${icon("chart", 14)}
+            <span>Đội bóng ${analytics.hasXg ? "& xG" : ""}</span>
           </button>
           ${
             analytics.teams.some((t) => t.home)
-              ? `<button class="seg-btn ${subTab === "splits" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('splits')">
-                  🏠 Sân nhà / Sân khách
+              ? `<button type="button" role="tab" aria-selected="${subTab === "splits"}" class="seg-btn ${subTab === "splits" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('splits')">
+                  ${icon("home", 14)}
+                  <span>Sân nhà / Khách</span>
                 </button>`
               : ""
           }
           ${
             analytics.matches.length > 0
-              ? `<button class="seg-btn ${subTab === "history" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('history')">
-                  📜 Lịch sử &amp; Kèo (${analytics.matches.length})
+              ? `<button type="button" role="tab" aria-selected="${subTab === "history"}" class="seg-btn ${subTab === "history" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('history')">
+                  ${icon("history", 14)}
+                  <span>Lịch sử &amp; Kèo (${analytics.matches.length})</span>
                 </button>`
               : ""
           }
           ${
             leagueMeta.hasLeaders
-              ? `<button class="seg-btn ${subTab === "leaders" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('leaders')">
-                  👟 Vua phá lưới &amp; Kiến tạo
+              ? `<button type="button" role="tab" aria-selected="${subTab === "leaders"}" class="seg-btn ${subTab === "leaders" ? "active" : ""}" onclick="window.WH_APP.setAnalyticsSubTab('leaders')">
+                  ${icon("award", 14)}
+                  <span>Vua phá lưới &amp; Kiến tạo</span>
                 </button>`
               : ""
           }
@@ -1070,8 +1288,11 @@ window.WH_RENDER = (() => {
 
       const thSort = (field, label, title = "") => {
         const isSorted = sortField === field;
-        const arrow = isSorted ? (sortDir === "desc" ? " ↓" : " ↑") : "";
-        return `<th class="sortable ${isSorted ? "sorted" : ""}" title="${esc(title)}" onclick="window.WH_APP.sortAnalytics('${field}')">${label}${arrow}</th>`;
+        const ariaSort = isSorted ? (sortDir === "desc" ? "descending" : "ascending") : "none";
+        const sortIcon = isSorted
+          ? icon(sortDir === "desc" ? "chevronDown" : "chevronUp", 12)
+          : icon("chevronsUpDown", 11);
+        return `<th class="sortable ${isSorted ? "sorted" : ""}" aria-sort="${ariaSort}" title="${esc(title)}" onclick="window.WH_APP.sortAnalytics('${field}')"><span class="sort-th-inner"><span>${label}</span>${sortIcon}</span></th>`;
       };
 
       if (analytics.hasAdvancedStats) {
@@ -1079,8 +1300,8 @@ window.WH_RENDER = (() => {
           <div class="table-card">
             <div class="table-head-bar">
               <div>
-                <h3 class="table-title">${leagueMeta.flag} Phân Tích Toàn Diện CLB — ${esc(leagueMeta.name)}</h3>
-                <p class="table-sub">Bấm vào tiêu đề cột bất kỳ để sắp xếp • Dữ liệu Expected Goals (xG), Sút, Phạt góc, Tài Xỉu &amp; Thẻ phạt</p>
+                <h3 class="table-title"><span aria-hidden="true">${leagueMeta.flag}</span><span>Phân Tích Toàn Diện CLB — ${esc(leagueMeta.name)}</span></h3>
+                <p class="table-sub">Bấm vào tiêu đề cột bất kỳ để sắp xếp · Dữ liệu Expected Goals (xG), Sút, Phạt góc, Tài Xỉu &amp; Thẻ phạt</p>
               </div>
             </div>
             <div class="table-scroll">
@@ -1151,7 +1372,7 @@ window.WH_RENDER = (() => {
           <div class="table-card">
             <div class="table-head-bar">
               <div>
-                <h3 class="table-title">${leagueMeta.flag} Hiệu Suất Đội Bóng — ${esc(leagueMeta.name)}</h3>
+                <h3 class="table-title"><span aria-hidden="true">${leagueMeta.flag}</span><span>Hiệu Suất Đội Bóng — ${esc(leagueMeta.name)}</span></h3>
                 <p class="table-sub">Bấm vào tiêu đề cột để sắp xếp theo hiệu suất tấn công, phòng ngự &amp; phong độ</p>
               </div>
             </div>
@@ -1214,7 +1435,7 @@ window.WH_RENDER = (() => {
         <div class="table-card">
           <div class="table-head-bar">
             <div>
-              <h3 class="table-title">🏠 Thành Tích Sân Nhà vs ✈️ Sân Khách — ${esc(leagueMeta.name)}</h3>
+              <h3 class="table-title">${icon("home", 16)}<span>Thành Tích Sân Nhà vs Sân Khách — ${esc(leagueMeta.name)}</span></h3>
               <p class="table-sub">Phân tách phong độ sân nhà và sân khách của từng CLB trong mùa giải</p>
             </div>
           </div>
@@ -1274,8 +1495,8 @@ window.WH_RENDER = (() => {
         <div class="table-card">
           <div class="table-head-bar">
             <div>
-              <h3 class="table-title">📜 Lịch Sử Trận Đấu &amp; Kèo Thống Kê — ${esc(leagueMeta.name)}</h3>
-              <p class="table-sub">Hiển thị ${shown.length} / ${list.length} trận gần nhất (từ Football-Data.co.uk / V.League Archive)</p>
+              <h3 class="table-title">${icon("history", 16)}<span>Lịch Sử Trận Đấu &amp; Kèo Thống Kê — ${esc(leagueMeta.name)}</span></h3>
+              <p class="table-sub">Hiển thị ${shown.length} / ${list.length} trận gần nhất (từ Football-Data.co.uk / SoccerData)</p>
             </div>
           </div>
           <div class="table-scroll">
@@ -1324,19 +1545,17 @@ window.WH_RENDER = (() => {
       `;
     } else if (subTab === "leaders") {
       if (!leaders) {
-        bodyHtml = `
-          <div class="state-card">
-            <div class="spinner"></div>
-            <h3 class="state-title">Đang tải danh sách Vua phá lưới &amp; Kiến tạo...</h3>
-            <p class="state-desc">Đang đồng bộ từ ESPN Core API (soccerdata)</p>
-          </div>
-        `;
+        bodyHtml = renderSkeleton(
+          "overview",
+          "Đang tải danh sách Vua phá lưới & Kiến tạo...",
+          "Đồng bộ từ ESPN Core API (soccerdata)"
+        );
       } else {
         const cards = [
-          { key: "goalsLeaders", title: "⚽ Vua Phá Lưới (Bàn thắng)" },
-          { key: "assistsLeaders", title: "🎯 Vua Kiến Tạo (Assists)" },
-          { key: "shotsOnTarget", title: "🔥 Sút Trúng Đích Nhiều Nhất" },
-          { key: "yellowCards", title: "🟨 Nhận Nhiều Thẻ Vàng Nhất" },
+          { key: "goalsLeaders", iconName: "ball", title: "Vua Phá Lưới (Bàn thắng)" },
+          { key: "assistsLeaders", iconName: "target", title: "Vua Kiến Tạo (Assists)" },
+          { key: "shotsOnTarget", iconName: "flame", title: "Sút Trúng Đích Nhiều Nhất" },
+          { key: "yellowCards", iconName: "alert", title: "Nhận Nhiều Thẻ Vàng Nhất" },
         ];
         bodyHtml = `
           <div class="leaders-grid">
@@ -1347,7 +1566,7 @@ window.WH_RENDER = (() => {
                 return `
                   <div class="table-card">
                     <div class="table-head-bar">
-                      <h3 class="table-title" style="font-size:0.95rem">${c.title}</h3>
+                      <h3 class="table-title" style="font-size:0.94rem">${icon(c.iconName, 16)}<span>${c.title}</span></h3>
                     </div>
                     <div>
                       ${items
@@ -1361,7 +1580,7 @@ window.WH_RENDER = (() => {
                               <div class="leader-club">
                                 ${p.teamLogo ? `<img src="${esc(p.teamLogo)}" alt="${esc(p.team)}" onerror="this.style.display='none'" />` : ""}
                                 <span>${esc(p.team)}</span>
-                                <span style="color:var(--ink-faint)">• ${esc(p.summary)}</span>
+                                <span style="color:var(--ink-faint)">· ${esc(p.summary)}</span>
                               </div>
                             </div>
                           </div>
@@ -1388,7 +1607,7 @@ window.WH_RENDER = (() => {
   // =========================================================================
   function renderOverviewHub(items) {
     if (!items || items.length === 0) {
-      return `<div class="state-card"><div class="spinner"></div><h3 class="state-title">Đang tổng hợp dữ liệu đa giải đấu...</h3></div>`;
+      return renderSkeleton("overview", "Đang tổng hợp dữ liệu đa giải đấu...");
     }
 
     const cardsHtml = `
@@ -1403,11 +1622,11 @@ window.WH_RENDER = (() => {
                     ${
                       meta.logo
                         ? `<img class="league-crest" src="${esc(meta.logo)}" alt="${esc(meta.name)}" onerror="this.style.display='none'" />`
-                        : `<span style="font-size:1.25rem">${meta.flag}</span>`
+                        : `<span class="league-flag" aria-hidden="true">${meta.flag}</span>`
                     }
-                    <div>
+                    <div style="min-width:0">
                       <div class="league-name">${esc(meta.name)}</div>
-                      <div style="font-size:0.74rem;color:var(--ink-muted)">${esc(meta.country)} ${meta.featured ? "• Giải ưu tiên" : ""}</div>
+                      <div style="font-size:0.74rem;color:var(--ink-muted)">${esc(meta.country)}${meta.featured ? " · Giải ưu tiên" : ""}</div>
                     </div>
                   </div>
                   ${meta.featured ? `<span class="brand-tag">Ưu tiên</span>` : ""}
@@ -1417,14 +1636,14 @@ window.WH_RENDER = (() => {
                   topTeam
                     ? `<div class="lsc-leader">
                         <div class="team-cell" style="min-width:0">
-                          <span style="font-weight:800;color:var(--accent)">#1</span>
+                          <span class="mono" style="font-weight:800;color:var(--accent)">#1</span>
                           ${teamLogoHtml(topTeam.logo, topTeam.shortName)}
                           <div style="min-width:0">
                             <div class="team-cell-name" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(topTeam.shortName)}</div>
                             ${secondTeam ? `<div style="font-size:0.72rem;color:var(--ink-muted)">#2 ${esc(secondTeam.shortName)} (${secondTeam.pts}đ)</div>` : ""}
                           </div>
                         </div>
-                        <div class="mono" style="font-weight:800;font-size:1.05rem;color:var(--accent-strong)">${topTeam.pts}đ</div>
+                        <div class="mono" style="font-weight:800;font-size:1.04rem;color:var(--accent-strong)">${topTeam.pts}đ</div>
                       </div>`
                     : ""
                 }
@@ -1445,8 +1664,8 @@ window.WH_RENDER = (() => {
                 </div>
 
                 <div class="lsc-actions">
-                  <button class="btn-secondary" onclick="window.WH_APP.jumpToStandings('${esc(meta.key)}')">📊 BXH</button>
-                  <button class="btn-primary" onclick="window.WH_APP.jumpToLeagueStats('${esc(meta.key)}')">📈 Thống kê</button>
+                  <button type="button" class="btn-secondary" onclick="window.WH_APP.jumpToStandings('${esc(meta.key)}')">${icon("trophy", 14)}<span>BXH</span></button>
+                  <button type="button" class="btn-primary" onclick="window.WH_APP.jumpToLeagueStats('${esc(meta.key)}')">${icon("chart", 14)}<span>Thống kê</span></button>
                 </div>
               </article>
             `;
@@ -1464,7 +1683,7 @@ window.WH_RENDER = (() => {
       <div class="table-card">
         <div class="table-head-bar">
           <div>
-            <h3 class="table-title">⚖️ So Sánh Hiệu Suất Ghi Bàn &amp; Tỷ Lệ Tài 2.5 Giữa Các Giải</h3>
+            <h3 class="table-title">${icon("scale", 17)}<span>So Sánh Hiệu Suất Ghi Bàn &amp; Tỷ Lệ Tài 2.5 Giữa Các Giải</span></h3>
             <p class="table-sub">Tổng hợp trực tiếp từ dữ liệu mùa 2026/27 (Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1, Bundesliga, Ligue 1)</p>
           </div>
         </div>
@@ -1476,7 +1695,7 @@ window.WH_RENDER = (() => {
               return `
                 <div class="bar-compare-row">
                   <div style="font-weight:700;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                    ${meta.flag} ${esc(meta.name)}
+                    <span aria-hidden="true">${meta.flag}</span> ${esc(meta.name)}
                   </div>
                   <div class="bar-track">
                     <div class="bar-fill" style="width:${pct}%"></div>
@@ -1498,11 +1717,11 @@ window.WH_RENDER = (() => {
       <div class="table-card">
         <div class="table-head-bar">
           <div>
-            <h3 class="table-title">🔌 Hệ Sinh Thái 8 Nguồn API chuẩn probberechts/soccerdata</h3>
+            <h3 class="table-title">${icon("plug", 17)}<span>Hệ Sinh Thái 8 Nguồn API chuẩn probberechts/soccerdata</span></h3>
             <p class="table-sub">Đã loại bỏ hoàn toàn các API cũ — toàn bộ dữ liệu đi qua các adapter chính thức của soccerdata</p>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:14px 16px">
+        <div class="sources-grid">
           ${sources
             .map((src) => {
               const st = health[src.key];
@@ -1513,12 +1732,12 @@ window.WH_RENDER = (() => {
                     ? `<span class="conf-badge medium">Bảo trì / Giới hạn</span>`
                     : `<span class="conf-badge low">Sẵn sàng</span>`;
               return `
-                <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-subtle)">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
-                    <strong style="font-size:0.86rem;color:var(--ink-primary)">${esc(src.name)}</strong>
+                <div class="source-item-card">
+                  <div class="source-item-head">
+                    <strong class="source-item-name">${esc(src.name)}</strong>
                     ${badge}
                   </div>
-                  <div style="font-size:0.74rem;color:var(--ink-muted);line-height:1.4">${esc(src.desc)}</div>
+                  <div class="source-item-desc">${esc(src.desc)}</div>
                 </div>
               `;
             })
@@ -1531,7 +1750,7 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 6. MATCH CENTER MODAL CONTENT (AI + ODDS/HANDICAP + STATS + TIMELINE + LINEUPS)
+  // 6. MATCH CENTER MODAL CONTENT (AI + ODDS + STATS + TIMELINE + LINEUPS)
   // =========================================================================
   function renderMatchModalBody(match, detail, pred, activeTab) {
     if (activeTab === "ai") {
@@ -1589,14 +1808,14 @@ window.WH_RENDER = (() => {
               <div class="kpi-sub">${o.isLiveBookmaker ? "Kèo trực tiếp nhà cái" : "Kèo tham chiếu mô hình AI"}</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Kèo Châu Á chính</div>
+              <div class="kpi-label">Kèo Cả Trận (Chấp)</div>
               <div class="kpi-value num">${esc(o.homeSpreadLabel)}</div>
-              <div class="kpi-sub mono">Chủ ${esc(o.homeSpreadOdd)} • Khách ${esc(o.awaySpreadOdd)}</div>
+              <div class="kpi-sub mono">Chủ ${esc(o.homeSpreadOdd)} · Khách ${esc(o.awaySpreadOdd)}</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Tài / Xỉu chính</div>
               <div class="kpi-value num">${esc(o.overUnderLabel)}</div>
-              <div class="kpi-sub mono">Tài ${esc(o.overOdd)} • Xỉu ${esc(o.underOdd)}</div>
+              <div class="kpi-sub mono">Tài ${esc(o.overOdd)} · Xỉu ${esc(o.underOdd)}</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Kèo Chính 1X2</div>
@@ -1607,7 +1826,7 @@ window.WH_RENDER = (() => {
 
           <div class="table-card">
             <div class="table-head-bar">
-              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Kèo Châu Á (Asian Handicap) &amp; Xác Suất AI</h4>
+              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Kèo Cả Trận (Asian Handicap) &amp; Xác Suất AI</h4>
             </div>
             <div class="table-scroll">
               <table class="data-table">
@@ -1646,12 +1865,17 @@ window.WH_RENDER = (() => {
     }
 
     if (!detail) {
-      return `<div class="state-card" style="border:none;padding:28px"><div class="spinner"></div><p class="state-desc">Đang tải dữ liệu Matchsheet &amp; Đội hình...</p></div>`;
+      return `
+        <div class="state-card" style="border:none;box-shadow:none;padding:28px">
+          <div class="spinner"></div>
+          <p class="state-desc">Đang tải dữ liệu Matchsheet &amp; Đội hình...</p>
+        </div>
+      `;
     }
 
     if (activeTab === "stats") {
       if (!detail.stats || detail.stats.length === 0) {
-        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa bắt đầu hoặc giải chưa cung cấp boxscore). Chuyển sang tab <strong>🤖 Dự đoán AI</strong> hoặc <strong>💹 Tỷ lệ kèo</strong> để xem phân tích trước trận!</p>`;
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0;line-height:1.6">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa bắt đầu hoặc giải chưa cung cấp boxscore). Hãy chuyển sang tab <strong>Dự đoán AI</strong> hoặc <strong>Kèo Cả Trận &amp; Tài Xỉu</strong> để xem phân tích trước trận.</p>`;
       }
       return detail.stats
         .map((st) => {
@@ -1684,19 +1908,19 @@ window.WH_RENDER = (() => {
         <div class="timeline-list">
           ${list
             .map((ev) => {
-              const icon = ev.scoringPlay
-                ? "⚽"
+              const glyph = ev.scoringPlay
+                ? icon("ball", 15)
                 : ev.isRed
-                  ? "🟥"
+                  ? `<span class="card-glyph red" aria-hidden="true"></span>`
                   : ev.isYellow
-                    ? "🟨"
+                    ? `<span class="card-glyph yellow" aria-hidden="true"></span>`
                     : ev.isSub
-                      ? "🔄"
-                      : "•";
+                      ? icon("sub", 14)
+                      : `<span style="color:var(--ink-faint)">•</span>`;
               return `
                 <div class="timeline-item">
                   <span class="timeline-min">${esc(ev.clock || "-")}</span>
-                  <span>${icon}</span>
+                  <span style="display:inline-flex;align-items:center;justify-content:center;width:18px;color:var(--accent-strong)">${glyph}</span>
                   <div style="flex:1">
                     <div style="font-weight:700;color:var(--ink-primary)">${esc(ev.text || ev.player)}</div>
                     ${ev.teamName ? `<div style="font-size:0.74rem;color:var(--ink-muted)">${esc(ev.teamName)}</div>` : ""}
@@ -1731,7 +1955,7 @@ window.WH_RENDER = (() => {
                   <div class="player-item">
                     <span class="player-jersey">${esc(p.jersey || "-")}</span>
                     <span style="flex:1;font-weight:600">${esc(p.name)}</span>
-                    ${p.subbedOut ? `<span title="Rời sân">🔻</span>` : ""}
+                    ${p.subbedOut ? `<span title="Rời sân" style="color:var(--loss)">${icon("arrowDownRight", 13)}</span>` : ""}
                     <span class="player-pos">${esc(p.position)}</span>
                   </div>
                 `
@@ -1740,14 +1964,14 @@ window.WH_RENDER = (() => {
               </div>
               ${
                 r.subs.length > 0
-                  ? `<div style="font-size:0.74rem;font-weight:700;color:var(--ink-muted);margin:8px 0 4px;text-transform:uppercase">Dự bị</div>
+                  ? `<div style="font-size:0.72rem;font-weight:700;color:var(--ink-muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:0.04em">Dự bị</div>
                      ${r.subs
                        .map(
                          (p) => `
                        <div class="player-item" style="color:var(--ink-muted)">
                          <span class="player-jersey">${esc(p.jersey || "-")}</span>
                          <span style="flex:1">${esc(p.name)}</span>
-                         ${p.subbedIn ? `<span title="Vào sân">🔼</span>` : ""}
+                         ${p.subbedIn ? `<span title="Vào sân" style="color:var(--win)">${icon("arrowUpRight", 13)}</span>` : ""}
                          <span class="player-pos">${esc(p.position)}</span>
                        </div>
                      `
@@ -1768,8 +1992,10 @@ window.WH_RENDER = (() => {
 
   return {
     esc,
+    icon,
     formatVnTime,
     teamLogoHtml,
+    renderSkeleton,
     renderMatchesView,
     renderAiHubView,
     renderStandingsView,
