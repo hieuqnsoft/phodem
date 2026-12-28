@@ -1697,6 +1697,496 @@ img {
 .source-dot.error { background: var(--loss); }
 
 /* ==========================================================================
+   8XBET-STYLE SPORTSBOOK FIXTURE ROW (KÈO CHÂU Á + TÀI XỈU + 1X2)
+   ========================================================================== */
+.sb-col-headers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: 300px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+
+.sb-match-row {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.12s ease;
+}
+
+.sb-match-row:last-child {
+  border-bottom: none;
+}
+
+.sb-match-row:hover {
+  background: #fafcfd;
+}
+
+.sb-match-row.is-mu {
+  background: var(--mu-bg);
+  border-left: 4px solid var(--mu-red);
+}
+
+.sb-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  flex-wrap: wrap;
+}
+
+.sb-top-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sb-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.odds-source-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.odds-source-chip.live-bookie {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.sb-code-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-faint);
+  background: var(--bg-surface);
+}
+
+.ai-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  font-weight: 700;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.ai-quick-pill:hover {
+  background: #d1ece6;
+}
+
+.sb-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: center;
+  gap: 14px;
+}
+
+.sb-teams-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-team-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-team-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-team-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sb-team-logo-fb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-muted);
+  color: var(--ink-muted);
+  font-size: 0.64rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sb-team-name {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-team-name.winner {
+  font-weight: 800;
+}
+
+.sb-team-name.mu-text {
+  color: var(--mu-red);
+  font-weight: 800;
+}
+
+.sb-score-num {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  min-width: 20px;
+  text-align: right;
+}
+
+.sb-score-num.win {
+  color: var(--accent-strong);
+}
+
+.sb-draw-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  padding-left: 30px;
+}
+
+/* 8xbet 3-Column Odds Matrix */
+.sb-odds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: 300px;
+  flex-shrink: 0;
+}
+
+.sb-odds-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sb-odds-col.col-1x2 {
+  gap: 4px;
+}
+
+.odd-box {
+  background: #f2f4f7;
+  border: 1px solid #e6e9ef;
+  border-radius: 10px;
+  padding: 6px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+
+.odd-box:hover {
+  background: #e7ecf3;
+  border-color: #cbd5e1;
+}
+
+.odd-box.compact-1x2 {
+  min-height: 28px;
+  padding: 3px 6px;
+  flex-direction: row;
+  justify-content: space-between;
+  border-radius: 8px;
+}
+
+.odd-box.ai-fav {
+  background: #edf8f6;
+  border-color: #a9dbd2;
+}
+
+.odd-line {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.odd-price {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.odd-box.compact-1x2 .odd-price {
+  font-size: 0.8rem;
+}
+
+.odd-box.ai-fav .odd-price {
+  color: var(--accent-strong);
+}
+
+.sb-footer-bar {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   AI MATCH PREDICTION HUB & SIMULATOR
+   ========================================================================== */
+.ai-simulator-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ai-sim-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ai-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.ai-select {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  outline: none;
+  width: 100%;
+}
+
+.ai-select:focus {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.ai-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 14px;
+}
+
+.ai-pred-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-pred-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  flex-wrap: wrap;
+}
+
+.conf-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.conf-badge.high {
+  background: var(--win-bg);
+  color: var(--win);
+}
+
+.conf-badge.medium {
+  background: var(--draw-bg);
+  color: var(--draw);
+}
+
+.conf-badge.low {
+  background: var(--bg-muted);
+  color: var(--ink-secondary);
+}
+
+.value-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  white-space: nowrap;
+}
+
+.ai-prob-bar {
+  display: flex;
+  height: 26px;
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #ffffff;
+  gap: 2px;
+}
+
+.ai-prob-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 4px;
+}
+
+.ai-prob-seg.home { background: var(--accent); }
+.ai-prob-seg.draw { background: #64748b; }
+.ai-prob-seg.away { background: #2563eb; }
+
+.ai-picks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.ai-pick-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.ai-pick-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.ai-pick-val {
+  margin-top: 2px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.score-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.score-chip {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--bg-muted);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.score-chip.top {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent-border);
+}
+
+.ai-reasons {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ==========================================================================
    RESPONSIVE ADJUSTMENTS
    ========================================================================== */
 @media (max-width: 680px) {
@@ -1741,4 +2231,48 @@ img {
     grid-template-columns: 112px 1fr 44px;
     gap: 8px;
   }
+  .sb-col-headers {
+    width: 222px;
+    gap: 5px;
+    font-size: 0.66rem;
+  }
+  .sb-main-grid {
+    grid-template-columns: minmax(0, 1fr) 222px;
+    gap: 8px;
+  }
+  .sb-odds-grid {
+    width: 222px;
+    gap: 5px;
+  }
+  .sb-match-row {
+    padding: 10px 11px;
+  }
+  .sb-team-name {
+    font-size: 0.83rem;
+  }
+  .sb-team-logo,
+  .sb-team-logo-fb {
+    width: 18px;
+    height: 18px;
+  }
+  .sb-draw-meta {
+    padding-left: 26px;
+  }
+  .odd-box {
+    padding: 5px 3px;
+    min-height: 40px;
+  }
+  .odd-price {
+    font-size: 0.8rem;
+  }
+  .odd-line {
+    font-size: 0.64rem;
+  }
+  .ai-sim-controls {
+    grid-template-columns: 1fr;
+  }
+  .ai-cards-grid {
+    grid-template-columns: 1fr;
+  }
 }
+

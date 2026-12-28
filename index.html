@@ -71,7 +71,11 @@
         <div class="nav-inner no-scrollbar">
           <button id="nav-matches" class="nav-tab active" onclick="window.WH_APP.switchView('matches')">
             <span>⚽</span>
-            <span>Lịch &amp; Kết Quả</span>
+            <span>Lịch &amp; Kèo 8xbet</span>
+          </button>
+          <button id="nav-ai" class="nav-tab" onclick="window.WH_APP.switchView('ai')">
+            <span>🤖</span>
+            <span>Dự Đoán AI</span>
           </button>
           <button id="nav-standings" class="nav-tab" onclick="window.WH_APP.switchView('standings')">
             <span>📊</span>
@@ -140,13 +144,13 @@
       <div id="app-content" style="display:flex;flex-direction:column;gap:14px"></div>
     </main>
 
-    <!-- Match Center Modal (Matchsheet, Timeline, Lineups, Odds) -->
+    <!-- Match Center Modal (Matchsheet, Timeline, Lineups, Odds, AI Prediction) -->
     <div id="match-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-league-label">
       <div class="modal-panel">
         <div class="modal-header">
           <div>
             <div id="modal-league-label" style="font-size:0.84rem;font-weight:700;color:var(--ink-secondary)"></div>
-            <div style="font-size:0.74rem;color:var(--ink-muted);margin-top:2px">Match Center • Dữ liệu thống kê chi tiết chuẩn SoccerData</div>
+            <div style="font-size:0.74rem;color:var(--ink-muted);margin-top:2px">Match Center • Kèo Châu Á, Thống Kê &amp; Dự Đoán AI chuẩn SoccerData</div>
           </div>
           <button class="modal-close" aria-label="Đóng" onclick="window.WH_APP.closeMatchModal()">✕</button>
         </div>
@@ -161,7 +165,7 @@
     <footer class="site-footer">
       <div class="footer-inner">
         <div>
-          <strong style="color:var(--ink-primary)">WILLIAM HIEU</strong> — Trang thống kê bóng đá lấy cảm hứng kiến trúc từ
+          <strong style="color:var(--ink-primary)">WILLIAM HIEU</strong> — Trang thống kê &amp; dự đoán bóng đá AI lấy cảm hứng từ
           <a href="https://github.com/probberechts/soccerdata" target="_blank" rel="noopener noreferrer" style="color:var(--accent-strong);font-weight:600;text-decoration:none">probberechts/soccerdata</a>
         </div>
         <div class="source-badges" aria-label="Trạng thái nguồn dữ liệu">
@@ -175,6 +179,7 @@
     <!-- Application Scripts -->
     <script src="js/config.js"></script>
     <script src="js/soccerdata.js"></script>
+    <script src="js/predictor.js"></script>
     <script src="js/render.js"></script>
     <script src="js/app.js"></script>
   </body>

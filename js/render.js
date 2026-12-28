@@ -1,8 +1,12 @@
 /**
  * UI Renderers for WILLIAM HIEU SoccerData Platform.
+ * Features:
+ *  - 8xbet-style 3-column sportsbook fixtures (Kèo Châu Á / Tài Xỉu / Kèo Chính 1X2)
+ *  - Dixon-Coles xG AI Match Prediction Cards, Modal Tab & Custom Match Simulator
+ *  - Standings, Deep xG Analytics, Splits, Match History, Player Leaders & Multi-League Hub
  */
 window.WH_RENDER = (() => {
-  const { LEAGUE_MAP, getShortClubName, isManUnited } = window.WH_CONFIG;
+  const { LEAGUES, LEAGUE_MAP, getShortClubName, isManUnited } = window.WH_CONFIG;
 
   function esc(str) {
     return String(str ?? "")
@@ -26,23 +30,25 @@ window.WH_RENDER = (() => {
         day: "2-digit",
         month: "2-digit",
       }).format(d);
-      return { time, date, full: `${time} • ${date}` };
+      return { time, date, full: `${date} ${time}` };
     } catch (_) {
       return { time: "--:--", date: "--/--", full: "--:--" };
     }
   }
 
-  function teamLogoHtml(logo, name) {
+  function teamLogoHtml(logo, name, small = false) {
     const initials = (name || "FC")
       .split(/\s+/)
       .map((w) => w[0])
       .join("")
       .slice(0, 2)
       .toUpperCase();
+    const imgCls = small ? "sb-team-logo" : "team-logo";
+    const fbCls = small ? "sb-team-logo-fb" : "team-logo-fallback";
     if (!logo) {
-      return `<div class="team-logo-fallback">${esc(initials)}</div>`;
+      return `<div class="${fbCls}">${esc(initials)}</div>`;
     }
-    return `<img class="team-logo" src="${esc(logo)}" alt="${esc(name)}" loading="lazy" onerror="this.outerHTML='<div class=\\'team-logo-fallback\\'>${esc(initials)}</div>'" />`;
+    return `<img class="${imgCls}" src="${esc(logo)}" alt="${esc(name)}" loading="lazy" onerror="this.outerHTML='<div class=\\'${fbCls}\\'>${esc(initials)}</div>'" />`;
   }
 
   function formDotsHtml(formStr) {
@@ -108,9 +114,9 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 1. MATCHES VIEW
+  // 1. 8XBET-STYLE FIXTURES & LIVE ODDS VIEW (KÈO CHÂU Á + TÀI XỈU + 1X2)
   // =========================================================================
-  function renderMatchRow(match) {
+  function renderSportsbookMatchRow(match, pred) {
     const { time, date } = formatVnTime(match.dateIso);
     const homeIsMu = isManUnited(match.home.name);
     const awayIsMu = isManUnited(match.away.name);
@@ -120,23 +126,36 @@ window.WH_RENDER = (() => {
     const homeWin = hasScore && match.home.score > match.away.score;
     const awayWin = hasScore && match.away.score > match.home.score;
 
-    let statusBadge = `<span class="mono" style="font-weight:700;color:var(--ink-secondary)">${esc(time)}</span> <span>${esc(date)}</span>`;
+    const o = pred?.displayOdds || {
+      isLiveBookmaker: false,
+      provider: "SoccerData AI",
+      homeSpreadLabel: "0",
+      awaySpreadLabel: "0",
+      homeSpreadOdd: "-",
+      awaySpreadOdd: "-",
+      overUnderLabel: "2.5",
+      overOdd: "-",
+      underOdd: "-",
+      homeMl: "-",
+      drawMl: "-",
+      awayMl: "-",
+    };
+
+    const codeNum = (parseInt(String(match.id).replace(/\D/g, ""), 10) % 899) + 100 || 326;
+
+    let statusHtml = `<span class="mono" style="font-weight:700;color:var(--ink-primary)">${esc(date)} ${esc(time)}</span>`;
     if (match.isLive) {
-      statusBadge = `<span class="badge-live">LIVE ${esc(match.clock || match.statusShort)}</span>`;
+      statusHtml = `<span class="badge-live">LIVE ${esc(match.clock || match.statusShort)}</span>`;
     } else if (match.isFinished) {
-      statusBadge = `<span class="badge-ft">${esc(match.statusShort || "FT")}</span> <span>${esc(time)} • ${esc(date)}</span>`;
+      statusHtml = `<span class="badge-ft">${esc(match.statusShort || "FT")}</span> <span class="mono">${esc(date)} ${esc(time)}</span>`;
     }
 
-    let scoreHtml = "";
-    if (match.isLive) {
-      scoreHtml = `<span class="score-pill live">${match.home.score ?? 0} - ${match.away.score ?? 0}</span>`;
-    } else if (match.isFinished && hasScore) {
-      scoreHtml = `<span class="score-pill finished">${match.home.score} - ${match.away.score}</span>`;
-    } else {
-      scoreHtml = `<span class="score-pill upcoming">${esc(time)}</span>`;
-    }
+    const aiQuickHtml = pred
+      ? `<button class="ai-quick-pill" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')" title="Xem phân tích dự đoán AI chi tiết">
+           🤖 AI: ${esc(pred.pickSide === "home" ? pred.homeName : pred.pickSide === "away" ? pred.awayName : "Hòa")} ${pred.confidencePct}% • ${esc(pred.bestScore)}
+         </button>`
+      : "";
 
-    // Inline goals / red cards summary
     const evs = match.events || [];
     const inlineEventsHtml =
       evs.length > 0
@@ -152,36 +171,180 @@ window.WH_RENDER = (() => {
           ? `<div class="inline-events" style="color:var(--ink-faint)">🏟️ ${esc(match.venue)}</div>`
           : `<div class="inline-events"></div>`;
 
-    // Inline odds badges
-    let oddsHtml = "";
-    if (match.odds) {
-      const chips = [];
-      if (match.odds.spread !== null) {
-        const sp = match.odds.spread > 0 ? `+${match.odds.spread}` : `${match.odds.spread}`;
-        chips.push(`<span class="odd-tag" title="Kèo chấp">Chấp ${esc(sp)}</span>`);
-      }
-      if (match.odds.overUnder !== null) {
-        chips.push(`<span class="odd-tag" title="Tài Xỉu">T/X ${esc(match.odds.overUnder)}</span>`);
-      }
-      if (match.odds.homeMl && match.odds.awayMl) {
-        chips.push(
-          `<span class="odd-tag" title="1X2 (${esc(match.odds.provider)})">1X2: ${esc(match.odds.homeMl)} / ${esc(match.odds.drawMl || "-")} / ${esc(match.odds.awayMl)}</span>`
-        );
-      }
-      if (chips.length > 0) {
-        oddsHtml = `<div class="odds-inline">${chips.join("")}</div>`;
-      }
-    }
+    const aiFavHomeAh = pred && pred.ahPick.startsWith(pred.homeName);
+    const aiFavOver = pred && pred.ouPick.startsWith("Tài");
+
+    return `
+      <article class="sb-match-row ${isMu ? "is-mu" : ""}" data-match-id="${esc(match.id)}">
+        <!-- Dòng 1: Thời gian, Trạng thái, Chip AI nhanh, Nguồn kèo & Mã trận -->
+        <div class="sb-top-bar">
+          <div class="sb-top-left">
+            ${statusHtml}
+            ${isMu ? `<span class="badge-mu">🔴 MAN UTD</span>` : ""}
+            ${aiQuickHtml}
+          </div>
+          <div class="sb-top-right">
+            <span class="odds-source-chip ${o.isLiveBookmaker ? "live-bookie" : ""}" title="Nguồn tỷ lệ kèo">
+              ${o.isLiveBookmaker ? `✓ ${esc(o.provider)}` : "AI Odds"}
+            </span>
+            <span class="sb-code-pill">${codeNum}</span>
+          </div>
+        </div>
+
+        <!-- Dòng 2: 2 Đội bên trái | 3 Cột Kèo chuẩn 8xbet (Cược Chấp | Tài/Xỉu | 1X2) bên phải -->
+        <div class="sb-main-grid">
+          <div class="sb-teams-col">
+            <div class="sb-team-line">
+              <div class="sb-team-ident">
+                ${teamLogoHtml(match.home.logo, match.home.shortName, true)}
+                <span class="sb-team-name ${homeWin ? "winner" : ""} ${homeIsMu ? "mu-text" : ""}" title="${esc(match.home.name)}">
+                  ${esc(match.home.shortName)}
+                </span>
+              </div>
+              ${hasScore ? `<span class="sb-score-num ${homeWin ? "win" : ""}">${match.home.score}</span>` : ""}
+            </div>
+
+            <div class="sb-team-line">
+              <div class="sb-team-ident">
+                ${teamLogoHtml(match.away.logo, match.away.shortName, true)}
+                <span class="sb-team-name ${awayWin ? "winner" : ""} ${awayIsMu ? "mu-text" : ""}" title="${esc(match.away.name)}">
+                  ${esc(match.away.shortName)}
+                </span>
+              </div>
+              ${hasScore ? `<span class="sb-score-num ${awayWin ? "win" : ""}">${match.away.score}</span>` : ""}
+            </div>
+
+            <div class="sb-draw-meta">
+              ${pred ? `<span>xG dự kiến: <strong class="mono">${pred.lambdaHome} – ${pred.lambdaAway}</strong></span>` : ""}
+              ${match.round ? `<span>• ${esc(match.round)}</span>` : ""}
+            </div>
+          </div>
+
+          <!-- 3 Cột Ô Kèo 8xbet -->
+          <div class="sb-odds-grid">
+            <!-- Cột 1: Kèo Châu Á (Cược Chấp) -->
+            <div class="sb-odds-col">
+              <div
+                class="odd-box ${aiFavHomeAh ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Bấm xem toàn bộ mốc Kèo Châu Á"
+              >
+                <span class="odd-line">${esc(o.homeSpreadLabel)}</span>
+                <span class="odd-price">${esc(o.homeSpreadOdd)}</span>
+              </div>
+              <div
+                class="odd-box ${pred && !aiFavHomeAh ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Bấm xem toàn bộ mốc Kèo Châu Á"
+              >
+                <span class="odd-line">${esc(o.awaySpreadLabel)}</span>
+                <span class="odd-price">${esc(o.awaySpreadOdd)}</span>
+              </div>
+            </div>
+
+            <!-- Cột 2: Tài / Xỉu -->
+            <div class="sb-odds-col">
+              <div
+                class="odd-box ${aiFavOver ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Bấm xem các mốc Tài Xỉu"
+              >
+                <span class="odd-line">Tài ${esc(o.overUnderLabel)}</span>
+                <span class="odd-price">${esc(o.overOdd)}</span>
+              </div>
+              <div
+                class="odd-box ${pred && !aiFavOver ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Bấm xem các mốc Tài Xỉu"
+              >
+                <span class="odd-line">Xỉu ${esc(o.overUnderLabel)}</span>
+                <span class="odd-price">${esc(o.underOdd)}</span>
+              </div>
+            </div>
+
+            <!-- Cột 3: Kèo Chính 1X2 (Chủ / Hòa / Khách) -->
+            <div class="sb-odds-col col-1x2">
+              <div
+                class="odd-box compact-1x2 ${pred?.pickSide === "home" ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Chủ nhà thắng (1)"
+              >
+                <span class="odd-line">Chủ</span>
+                <span class="odd-price">${esc(o.homeMl)}</span>
+              </div>
+              <div
+                class="odd-box compact-1x2 ${pred?.pickSide === "draw" ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Hòa (X)"
+              >
+                <span class="odd-line">Hòa</span>
+                <span class="odd-price">${esc(o.drawMl)}</span>
+              </div>
+              <div
+                class="odd-box compact-1x2 ${pred?.pickSide === "away" ? "ai-fav" : ""}"
+                onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
+                title="Đội khách thắng (2)"
+              >
+                <span class="odd-line">Khách</span>
+                <span class="odd-price">${esc(o.awayMl)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer: Sự kiện + Nút Dự đoán AI & Chi tiết -->
+        <div class="sb-footer-bar">
+          ${inlineEventsHtml}
+          <div class="sb-actions">
+            <button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
+              🤖 Dự đoán AI
+            </button>
+            <button class="btn-detail" style="color:var(--ink-secondary)" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+              📊 Chi tiết
+            </button>
+          </div>
+        </div>
+
+        ${renderMuBanner(match)}
+      </article>
+    `;
+  }
+
+  function renderFinishedMatchRow(match, pred) {
+    const { time, date } = formatVnTime(match.dateIso);
+    const homeIsMu = isManUnited(match.home.name);
+    const awayIsMu = isManUnited(match.away.name);
+    const isMu = homeIsMu || awayIsMu;
+
+    const hasScore = match.home.score !== null && match.away.score !== null;
+    const homeWin = hasScore && match.home.score > match.away.score;
+    const awayWin = hasScore && match.away.score > match.home.score;
+
+    const evs = match.events || [];
+    const inlineEventsHtml =
+      evs.length > 0
+        ? `<div class="inline-events">${evs
+            .slice(0, 6)
+            .map((e) => {
+              const icon = e.type === "red_card" ? "🟥" : "⚽";
+              const tag = e.penalty ? " (P)" : e.ownGoal ? " (OG)" : "";
+              return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${icon} ${esc(e.player || "Cầu thủ")} <span class="mono">${esc(e.minute)}</span>${tag}</span>`;
+            })
+            .join("")}</div>`
+        : match.venue
+          ? `<div class="inline-events" style="color:var(--ink-faint)">🏟️ ${esc(match.venue)}</div>`
+          : `<div class="inline-events"></div>`;
 
     return `
       <article class="match-row ${isMu ? "is-mu" : ""}" data-match-id="${esc(match.id)}">
         <div class="match-top">
           <div class="match-top-left">
-            ${statusBadge}
+            <span class="badge-ft">${esc(match.statusShort || "FT")}</span>
+            <span class="mono">${esc(date)} ${esc(time)}</span>
             ${match.round ? `<span style="color:var(--ink-faint)">• ${esc(match.round)}</span>` : ""}
             ${isMu ? `<span class="badge-mu">🔴 MAN UTD</span>` : ""}
           </div>
-          <span style="font-size:0.72rem;color:var(--ink-faint)">${match.source === "livescore" ? "V.League Live" : "ESPN Matchsheet"}</span>
+          ${pred ? `<span style="font-size:0.72rem;color:var(--ink-faint)">xG mô hình: ${pred.lambdaHome}–${pred.lambdaAway}</span>` : ""}
         </div>
 
         <div class="match-body">
@@ -190,13 +353,12 @@ window.WH_RENDER = (() => {
               <div class="team-name ${homeWin ? "winner" : ""} ${homeIsMu ? "mu-text" : ""}" title="${esc(match.home.name)}">
                 ${esc(match.home.shortName)}
               </div>
-              ${match.home.form ? `<div class="team-form-mini mono">${esc(match.home.form)}</div>` : ""}
             </div>
             ${teamLogoHtml(match.home.logo, match.home.shortName)}
           </div>
 
           <div class="score-center">
-            ${scoreHtml}
+            <span class="score-pill finished">${match.home.score ?? 0} - ${match.away.score ?? 0}</span>
           </div>
 
           <div class="team-side away">
@@ -205,17 +367,20 @@ window.WH_RENDER = (() => {
               <div class="team-name ${awayWin ? "winner" : ""} ${awayIsMu ? "mu-text" : ""}" title="${esc(match.away.name)}">
                 ${esc(match.away.shortName)}
               </div>
-              ${match.away.form ? `<div class="team-form-mini mono">${esc(match.away.form)}</div>` : ""}
             </div>
           </div>
         </div>
 
         <div class="match-footer">
           ${inlineEventsHtml}
-          ${oddsHtml}
-          <button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}')">
-            📊 Chi tiết &amp; Thống kê
-          </button>
+          <div class="sb-actions">
+            <button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+              📊 Thống kê &amp; Đội hình
+            </button>
+            <button class="btn-detail" style="color:var(--ink-secondary)" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')">
+              💹 Kèo
+            </button>
+          </div>
         </div>
 
         ${renderMuBanner(match)}
@@ -223,7 +388,7 @@ window.WH_RENDER = (() => {
     `;
   }
 
-  function renderLeagueMatchGroups(matches) {
+  function renderLeagueMatchGroups(matches, predictionsMap, sportsbookMode = true) {
     if (!matches || matches.length === 0) return "";
     const groups = new Map();
     matches.forEach((m) => {
@@ -242,7 +407,6 @@ window.WH_RENDER = (() => {
       groups.get(m.leagueKey).matches.push(m);
     });
 
-    // Sort groups strictly by priority (Ngoại Hạng Anh -> Cúp C1 -> La Liga -> Serie A -> V.League 1 -> Others)
     const sorted = Array.from(groups.values()).sort(
       (a, b) => (a.meta.priority || 99) - (b.meta.priority || 99)
     );
@@ -255,6 +419,16 @@ window.WH_RENDER = (() => {
           return bMu - aMu || a.timestamp - b.timestamp;
         });
 
+        const headerRight = sportsbookMode
+          ? `<div class="sb-col-headers">
+               <span>Cược chấp</span>
+               <span>Tài / Xỉu</span>
+               <span>1X2 (Chính)</span>
+             </div>`
+          : `<button class="btn-secondary" style="padding:4px 10px;font-size:0.74rem" onclick="window.WH_APP.jumpToLeagueStats('${esc(g.meta.key)}')">
+               Thống kê giải →
+             </button>`;
+
         return `
           <section class="league-card">
             <header class="league-card-head">
@@ -265,14 +439,19 @@ window.WH_RENDER = (() => {
                     : `<span style="font-size:1.1rem">${g.meta.flag || "⚽"}</span>`
                 }
                 <span class="league-name">${esc(g.meta.name)}</span>
-                <span class="league-meta-tag">${rows.length} trận</span>
+                <span class="league-meta-tag">${rows.length}</span>
               </div>
-              <button class="btn-secondary" style="padding:4px 10px;font-size:0.74rem" onclick="window.WH_APP.jumpToLeagueStats('${esc(g.meta.key)}')">
-                Thống kê giải →
-              </button>
+              ${headerRight}
             </header>
             <div>
-              ${rows.map(renderMatchRow).join("")}
+              ${rows
+                .map((m) => {
+                  const pred = predictionsMap?.get(m.id) || null;
+                  return sportsbookMode
+                    ? renderSportsbookMatchRow(m, pred)
+                    : renderFinishedMatchRow(m, pred);
+                })
+                .join("")}
             </div>
           </section>
         `;
@@ -282,13 +461,13 @@ window.WH_RENDER = (() => {
 
   function renderMatchesView({
     matches,
+    predictionsMap,
     isMorning,
     dateMode,
     leagueFilter,
     vleagueFallback,
   }) {
     if (!matches || matches.length === 0) {
-      // Special helpful view when user filters V.League 1 on a non-matchday
       if (
         leagueFilter === "VNM-V.League 1" &&
         vleagueFallback &&
@@ -296,7 +475,7 @@ window.WH_RENDER = (() => {
       ) {
         return `
           <div class="alert-banner info">
-            <span>🇻🇳 Không có trận V.League 1 trong ngày đã chọn. Dưới đây là <strong>lịch sắp đá &amp; kết quả vòng gần nhất</strong> của V.League 1 mùa 2026/27:</span>
+            <span>🇻🇳 Không có trận V.League 1 trong ngày đã chọn. Dưới đây là <strong>lịch sắp đá (kèm kèo Châu Á, 1X2 &amp; dự đoán AI)</strong> và kết quả vòng gần nhất:</span>
           </div>
           ${
             vleagueFallback.upcoming.length > 0
@@ -304,11 +483,11 @@ window.WH_RENDER = (() => {
                   <div class="section-header">
                     <div class="section-title-group">
                       <span class="section-dot"></span>
-                      <h2 class="section-title">V.League 1 — Lịch thi đấu sắp tới</h2>
+                      <h2 class="section-title">V.League 1 — Lịch sắp đá &amp; Kèo 8xbet</h2>
                       <span class="count-badge">${vleagueFallback.upcoming.length} trận</span>
                     </div>
                   </div>
-                  ${renderLeagueMatchGroups(vleagueFallback.upcoming)}
+                  ${renderLeagueMatchGroups(vleagueFallback.upcoming, predictionsMap, true)}
                 </div>`
               : ""
           }
@@ -322,7 +501,7 @@ window.WH_RENDER = (() => {
                       <span class="count-badge">${vleagueFallback.recent.length} trận</span>
                     </div>
                   </div>
-                  ${renderLeagueMatchGroups(vleagueFallback.recent)}
+                  ${renderLeagueMatchGroups(vleagueFallback.recent, predictionsMap, false)}
                 </div>`
               : ""
           }
@@ -333,7 +512,7 @@ window.WH_RENDER = (() => {
           <div style="font-size:2rem">📭</div>
           <h3 class="state-title">Không có trận đấu nào trong ngày này</h3>
           <p class="state-desc">
-            Chưa có lịch thi đấu khớp với bộ lọc giải đấu hoặc từ khóa tìm kiếm. Hãy chọn ngày khác hoặc chuyển sang tab <strong>BXH</strong> / <strong>Thống Kê</strong> để xem đầy đủ dữ liệu mùa giải.
+            Hãy chuyển sang <strong>Ngày mai</strong>, chọn ngày khác trên lịch hoặc mở tab <strong>🤖 Dự Đoán AI</strong> để xem toàn bộ lịch sắp tới &amp; giả lập bất kỳ cặp đấu nào.
           </p>
         </div>
       `;
@@ -349,11 +528,11 @@ window.WH_RENDER = (() => {
             <div class="section-header">
               <div class="section-title-group">
                 <span class="section-dot live"></span>
-                <h2 class="section-title">Đang diễn ra trực tiếp</h2>
+                <h2 class="section-title">Đang diễn ra trực tiếp — Kèo Live</h2>
                 <span class="count-badge">${live.length} trận</span>
               </div>
             </div>
-            ${renderLeagueMatchGroups(live)}
+            ${renderLeagueMatchGroups(live, predictionsMap, true)}
           </div>`
         : "";
 
@@ -363,11 +542,12 @@ window.WH_RENDER = (() => {
             <div class="section-header">
               <div class="section-title-group">
                 <span class="section-dot"></span>
-                <h2 class="section-title">Lịch thi đấu sắp đá</h2>
+                <h2 class="section-title">Lịch thi đấu &amp; Bảng Kèo 8xbet</h2>
                 <span class="count-badge">${upcoming.length} trận</span>
               </div>
+              <span style="font-size:0.74rem;color:var(--ink-muted)">Bấm ô kèo để xem đủ mốc chấp • Ô xanh = AI ưu tiên</span>
             </div>
-            ${renderLeagueMatchGroups(upcoming)}
+            ${renderLeagueMatchGroups(upcoming, predictionsMap, true)}
           </div>`
         : "";
 
@@ -381,7 +561,7 @@ window.WH_RENDER = (() => {
                 <span class="count-badge">${finished.length} trận</span>
               </div>
             </div>
-            ${renderLeagueMatchGroups(finished)}
+            ${renderLeagueMatchGroups(finished, predictionsMap, false)}
           </div>`
         : "";
 
@@ -392,7 +572,239 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 2. STANDINGS VIEW
+  // 2. DEDICATED AI PREDICTION HUB & CUSTOM MATCH SIMULATOR
+  // =========================================================================
+  function renderAiPredictionCard(pred, meta = null) {
+    const { time, date } = meta?.dateIso ? formatVnTime(meta.dateIso) : { time: "", date: "" };
+    const o = pred.displayOdds;
+    return `
+      <article class="ai-pred-card">
+        <div class="ai-pred-head">
+          <span>
+            ${meta?.leagueFlag ? `${meta.leagueFlag} ` : ""}
+            <strong style="color:var(--ink-primary)">${esc(meta?.leagueName || pred.leagueName || "Giả lập AI")}</strong>
+            ${time ? ` • <span class="mono">${esc(date)} ${esc(time)}</span>` : ""}
+          </span>
+          <div style="display:flex;gap:5px;align-items:center">
+            ${pred.valueBet ? `<span class="value-badge">🔥 Value +${pred.valueBet.edgePct}%</span>` : ""}
+            <span class="conf-badge ${pred.confidenceLevel}">Độ tin cậy: ${esc(pred.confidence)}</span>
+          </div>
+        </div>
+
+        <!-- Matchup Header + xG -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+            ${meta?.homeLogo ? teamLogoHtml(meta.homeLogo, pred.homeName, true) : ""}
+            <div style="min-width:0">
+              <div style="font-weight:800;font-size:0.96rem;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pred.homeName)}</div>
+              <div style="font-size:0.72rem;color:var(--ink-muted)">xG: <strong class="mono">${pred.lambdaHome}</strong></div>
+            </div>
+          </div>
+
+          <div style="text-align:center;flex-shrink:0">
+            <div class="score-pill finished" style="padding:4px 12px;font-size:0.92rem">${esc(pred.bestScore)}</div>
+            <div style="font-size:0.66rem;color:var(--ink-muted);margin-top:2px">Tỷ số AI</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex:1;text-align:right">
+            <div style="min-width:0">
+              <div style="font-weight:800;font-size:0.96rem;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pred.awayName)}</div>
+              <div style="font-size:0.72rem;color:var(--ink-muted)">xG: <strong class="mono">${pred.lambdaAway}</strong></div>
+            </div>
+            ${meta?.awayLogo ? teamLogoHtml(meta.awayLogo, pred.awayName, true) : ""}
+          </div>
+        </div>
+
+        <!-- 1X2 Probability Bar -->
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--ink-muted);margin-bottom:4px">
+            <span>Chủ thắng (${pred.homePct}%)</span>
+            <span>Hòa (${pred.drawPct}%)</span>
+            <span>Khách thắng (${pred.awayPct}%)</span>
+          </div>
+          <div class="ai-prob-bar">
+            <div class="ai-prob-seg home" style="width:${pred.homePct}%">${pred.homePct >= 14 ? `${pred.homePct}%` : ""}</div>
+            <div class="ai-prob-seg draw" style="width:${pred.drawPct}%">${pred.drawPct >= 14 ? `${pred.drawPct}%` : ""}</div>
+            <div class="ai-prob-seg away" style="width:${pred.awayPct}%">${pred.awayPct >= 14 ? `${pred.awayPct}%` : ""}</div>
+          </div>
+        </div>
+
+        <!-- 4 AI Picks Grid -->
+        <div class="ai-picks-grid">
+          <div class="ai-pick-box">
+            <div class="ai-pick-lbl">Kèo Chính (1X2)</div>
+            <div class="ai-pick-val" style="color:var(--accent-strong)">${esc(pred.pick1x2)}</div>
+          </div>
+          <div class="ai-pick-box">
+            <div class="ai-pick-lbl">Kèo Châu Á</div>
+            <div class="ai-pick-val">${esc(pred.ahPick)}</div>
+          </div>
+          <div class="ai-pick-box">
+            <div class="ai-pick-lbl">Tài / Xỉu</div>
+            <div class="ai-pick-val">${esc(pred.ouPick)}</div>
+          </div>
+          <div class="ai-pick-box">
+            <div class="ai-pick-lbl">2 Đội Ghi Bàn (BTTS)</div>
+            <div class="ai-pick-val">${pred.bttsPct >= 50 ? `Có (${pred.bttsPct}%)` : `Không (${100 - pred.bttsPct}%)`}</div>
+          </div>
+        </div>
+
+        <!-- Top 5 Exact Scorelines -->
+        <div>
+          <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;color:var(--ink-muted);margin-bottom:5px">Top 5 tỷ số có xác suất cao nhất</div>
+          <div class="score-chips">
+            ${pred.topScores
+              .map(
+                (s, i) =>
+                  `<span class="score-chip ${i === 0 ? "top" : ""}">${esc(s.score)} <span style="opacity:0.72">(${s.pct}%)</span></span>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <!-- Tactical Reasoning -->
+        <ul class="ai-reasons">
+          ${pred.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}
+        </ul>
+
+        <!-- Odds Footer -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--border-subtle);font-size:0.74rem;color:var(--ink-muted);flex-wrap:wrap">
+          <span class="mono">Chấp ${esc(o.homeSpreadLabel)} (${esc(o.homeSpreadOdd)}) • T/X ${esc(o.overUnderLabel)} • 1X2: ${esc(o.homeMl)}/${esc(o.drawMl)}/${esc(o.awayMl)}</span>
+          ${
+            meta?.matchId
+              ? `<button class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(meta.matchId)}', 'odds')">Bảng kèo chi tiết →</button>`
+              : `<span class="brand-tag">${pred.usedXg ? "xG Dixon-Coles" : "Poisson + BXH"}</span>`
+          }
+        </div>
+      </article>
+    `;
+  }
+
+  function renderAiHubView({
+    simLeague,
+    simTeams,
+    simHome,
+    simAway,
+    simPrediction,
+    upcomingPredictions,
+    leagueFilter,
+    searchQuery,
+  }) {
+    const simLeagues = LEAGUES.filter(
+      (l) => l.featured || l.key === "GER-Bundesliga" || l.key === "FRA-Ligue 1"
+    );
+
+    const simulatorHtml = `
+      <section class="ai-simulator-card">
+        <div>
+          <h2 class="table-title">🤖 Giả Lập &amp; Dự Đoán Kết Quả Bằng AI (SoccerData Dixon-Coles xG)</h2>
+          <p class="table-sub">
+            Kết hợp dữ liệu thật mùa 2026/27: Expected Goals (xG/xGA), phân tách Sân nhà/Sân khách, phong độ 5 trận gần nhất và tỷ lệ nhà cái để tính ma trận xác suất tỷ số.
+          </p>
+        </div>
+
+        <div class="ai-sim-controls">
+          <div class="ai-field">
+            <label for="sim-league">Giải đấu</label>
+            <select id="sim-league" class="ai-select" onchange="window.WH_APP.setSimLeague(this.value)">
+              ${simLeagues
+                .map(
+                  (l) =>
+                    `<option value="${l.key}" ${simLeague === l.key ? "selected" : ""}>${l.flag} ${esc(l.name)}</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div class="ai-field">
+            <label for="sim-home">Đội chủ nhà (Sân nhà)</label>
+            <select id="sim-home" class="ai-select" onchange="window.WH_APP.setSimHome(this.value)">
+              ${simTeams
+                .map(
+                  (t) =>
+                    `<option value="${esc(t.name)}" ${simHome === t.name ? "selected" : ""}>#${t.rank} ${esc(t.shortName)} (${t.pts}đ)</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <div class="ai-field">
+            <label for="sim-away">Đội khách (Sân khách)</label>
+            <select id="sim-away" class="ai-select" onchange="window.WH_APP.setSimAway(this.value)">
+              ${simTeams
+                .map(
+                  (t) =>
+                    `<option value="${esc(t.name)}" ${simAway === t.name ? "selected" : ""}>#${t.rank} ${esc(t.shortName)} (${t.pts}đ)</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+
+          <button class="btn-primary" style="height:37px" onclick="window.WH_APP.swapSimTeams()">
+            ⇄ Đổi sân
+          </button>
+        </div>
+
+        ${simPrediction ? renderAiPredictionCard(simPrediction, { leagueName: LEAGUE_MAP[simLeague]?.name, leagueFlag: LEAGUE_MAP[simLeague]?.flag }) : ""}
+      </section>
+    `;
+
+    let list = upcomingPredictions || [];
+    if (leagueFilter && leagueFilter !== "all") {
+      list = list.filter((x) => x.match.leagueKey === leagueFilter);
+    }
+    const q = (searchQuery || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (x) =>
+          x.match.home.name.toLowerCase().includes(q) ||
+          x.match.away.name.toLowerCase().includes(q) ||
+          x.match.home.shortName.toLowerCase().includes(q) ||
+          x.match.away.shortName.toLowerCase().includes(q)
+      );
+    }
+
+    const upcomingSection = `
+      <div>
+        <div class="section-header">
+          <div class="section-title-group">
+            <span class="section-dot"></span>
+            <h2 class="section-title">Dự Đoán AI Các Trận Sắp Diễn Ra</h2>
+            <span class="count-badge">${list.length} trận</span>
+          </div>
+          <span style="font-size:0.74rem;color:var(--ink-muted)">Sắp xếp theo giải ưu tiên &amp; độ tin cậy AI</span>
+        </div>
+
+        ${
+          list.length > 0
+            ? `<div class="ai-cards-grid">
+                 ${list
+                   .map(({ match, pred }) =>
+                     renderAiPredictionCard(pred, {
+                       matchId: match.id,
+                       leagueName: match.leagueName,
+                       leagueFlag: match.leagueFlag,
+                       dateIso: match.dateIso,
+                       homeLogo: match.home.logo,
+                       awayLogo: match.away.logo,
+                     })
+                   )
+                   .join("")}
+               </div>`
+            : `<div class="state-card">
+                 <div style="font-size:2rem">🤖</div>
+                 <h3 class="state-title">Chưa có trận sắp đá cho bộ lọc này trong 3 ngày tới</h3>
+                 <p class="state-desc">Bạn vẫn có thể dùng công cụ <strong>Giả lập AI</strong> ở ngay phía trên để dự đoán bất kỳ cặp đấu nào trong mùa giải!</p>
+               </div>`
+        }
+      </div>
+    `;
+
+    return simulatorHtml + upcomingSection;
+  }
+
+  // =========================================================================
+  // 3. STANDINGS VIEW
   // =========================================================================
   function renderStandingsView(standingsData, leagueMeta, searchQuery) {
     if (!standingsData || !standingsData.groups || standingsData.groups.length === 0) {
@@ -549,7 +961,7 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 3. FULL LEAGUE ANALYTICS VIEW (SOCCERDATA: xG, TEAM STATS, SPLITS, HISTORY, LEADERS)
+  // 4. FULL LEAGUE ANALYTICS VIEW
   // =========================================================================
   function renderAnalyticsView({
     leagueMeta,
@@ -757,7 +1169,6 @@ window.WH_RENDER = (() => {
           </div>
         `;
       } else {
-        // V.League 1 & UCL team analytics table
         const hasMatchDerived = teams.some((t) => t.over25Pct !== undefined);
         bodyHtml = `
           <div class="table-card">
@@ -945,10 +1356,10 @@ window.WH_RENDER = (() => {
         `;
       } else {
         const cards = [
-          { key: "goalsLeaders", title: "⚽ Vua Phá Lưới (Bàn thắng)", unit: "bàn" },
-          { key: "assistsLeaders", title: "🎯 Vua Kiến Tạo (Assists)", unit: "kiến tạo" },
-          { key: "shotsOnTarget", title: "🔥 Sút Trúng Đích Nhiều Nhất", unit: "lần" },
-          { key: "yellowCards", title: "🟨 Nhận Nhiều Thẻ Vàng Nhất", unit: "thẻ" },
+          { key: "goalsLeaders", title: "⚽ Vua Phá Lưới (Bàn thắng)" },
+          { key: "assistsLeaders", title: "🎯 Vua Kiến Tạo (Assists)" },
+          { key: "shotsOnTarget", title: "🔥 Sút Trúng Đích Nhiều Nhất" },
+          { key: "yellowCards", title: "🟨 Nhận Nhiều Thẻ Vàng Nhất" },
         ];
         bodyHtml = `
           <div class="leaders-grid">
@@ -996,7 +1407,7 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 4. MULTI-LEAGUE OVERVIEW HUB
+  // 5. MULTI-LEAGUE OVERVIEW HUB
   // =========================================================================
   function renderOverviewHub(items) {
     if (!items || items.length === 0) {
@@ -1067,7 +1478,6 @@ window.WH_RENDER = (() => {
       </div>
     `;
 
-    // Visual Comparison Bars
     const withGoals = items
       .filter((x) => x.analytics?.summary?.goalsPerMatch > 0)
       .sort((a, b) => b.analytics.summary.goalsPerMatch - a.analytics.summary.goalsPerMatch);
@@ -1086,7 +1496,6 @@ window.WH_RENDER = (() => {
             .map(({ meta, analytics }) => {
               const g = analytics.summary.goalsPerMatch;
               const pct = Math.min(100, Math.round((g / maxGoals) * 100));
-              const o25 = analytics.summary.over25Pct;
               return `
                 <div class="bar-compare-row">
                   <div style="font-weight:700;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
@@ -1095,7 +1504,7 @@ window.WH_RENDER = (() => {
                   <div class="bar-track">
                     <div class="bar-fill" style="width:${pct}%"></div>
                   </div>
-                  <div class="mono" style="text-align:right;font-weight:800;color:var(--accent-strong)" title="${o25 ? `Tài 2.5: ${o25}%` : ""}">
+                  <div class="mono" style="text-align:right;font-weight:800;color:var(--accent-strong)">
                     ${g} <span style="font-size:0.7rem;font-weight:500;color:var(--ink-muted)">bàn</span>
                   </div>
                 </div>
@@ -1110,16 +1519,127 @@ window.WH_RENDER = (() => {
   }
 
   // =========================================================================
-  // 5. MATCH CENTER MODAL CONTENT (MATCHSHEET, LINEUPS, TIMELINE, ODDS)
+  // 6. MATCH CENTER MODAL CONTENT (AI + ODDS/HANDICAP + STATS + TIMELINE + LINEUPS)
   // =========================================================================
-  function renderMatchModalBody(match, detail, activeTab) {
+  function renderMatchModalBody(match, detail, pred, activeTab) {
+    if (activeTab === "ai") {
+      if (!pred) {
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Đang tính toán mô hình dự đoán AI...</p>`;
+      }
+      return renderAiPredictionCard(pred, {
+        leagueName: match.leagueName,
+        leagueFlag: match.leagueFlag,
+        dateIso: match.dateIso,
+        homeLogo: match.home.logo,
+        awayLogo: match.away.logo,
+      });
+    }
+
+    if (activeTab === "odds") {
+      const o = pred?.displayOdds;
+      if (!o) {
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Chưa có dữ liệu tỷ lệ kèo cho trận đấu này.</p>`;
+      }
+      const ahRows = (o.altAhLines || [])
+        .map((line) => {
+          const isMain = Math.abs(line.line - o.homeSpread) < 0.01;
+          return `
+            <tr style="${isMain ? "background:var(--accent-soft);font-weight:700" : ""}">
+              <td class="mono">${esc(line.homeLabel)} ${isMain ? `<span class="brand-tag" style="margin-left:4px">Chính</span>` : ""}</td>
+              <td class="mono" style="color:var(--accent-strong);font-weight:800">${esc(line.homeOdd)} <span style="font-weight:500;color:var(--ink-muted)">(${line.homeProb}%)</span></td>
+              <td class="mono">${esc(line.awayLabel)}</td>
+              <td class="mono" style="color:var(--ucl);font-weight:800">${esc(line.awayOdd)} <span style="font-weight:500;color:var(--ink-muted)">(${line.awayProb}%)</span></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      const ouRows = (o.ouTable || [])
+        .filter((r) => [1.5, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5].includes(r.line))
+        .map((r) => {
+          const isMain = Math.abs(r.line - o.overUnder) < 0.01;
+          return `
+            <tr style="${isMain ? "background:var(--accent-soft);font-weight:700" : ""}">
+              <td class="mono">Tài / Xỉu ${esc(r.label)} ${isMain ? `<span class="brand-tag" style="margin-left:4px">Chính</span>` : ""}</td>
+              <td class="mono" style="color:var(--accent-strong);font-weight:800">${esc(r.overOdd)} <span style="font-weight:500;color:var(--ink-muted)">(${r.overProb}%)</span></td>
+              <td class="mono" style="color:var(--ucl);font-weight:800">${esc(r.underOdd)} <span style="font-weight:500;color:var(--ink-muted)">(${r.underProb}%)</span></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      return `
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Nguồn kèo</div>
+              <div class="kpi-value" style="font-size:1rem">${esc(o.provider)}</div>
+              <div class="kpi-sub">${o.isLiveBookmaker ? "Kèo trực tiếp nhà cái" : "Kèo tham chiếu mô hình AI"}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Kèo Châu Á chính</div>
+              <div class="kpi-value num">${esc(o.homeSpreadLabel)}</div>
+              <div class="kpi-sub mono">Chủ ${esc(o.homeSpreadOdd)} • Khách ${esc(o.awaySpreadOdd)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Tài / Xỉu chính</div>
+              <div class="kpi-value num">${esc(o.overUnderLabel)}</div>
+              <div class="kpi-sub mono">Tài ${esc(o.overOdd)} • Xỉu ${esc(o.underOdd)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Kèo Chính 1X2</div>
+              <div class="kpi-value num" style="font-size:1rem">${esc(o.homeMl)} / ${esc(o.drawMl)} / ${esc(o.awayMl)}</div>
+              <div class="kpi-sub">Chủ / Hòa / Khách</div>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-head-bar">
+              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Kèo Châu Á (Asian Handicap) &amp; Xác Suất AI</h4>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Chấp (${esc(match.home.shortName)})</th>
+                    <th>Tỷ lệ Chủ (XS AI)</th>
+                    <th>Chấp (${esc(match.away.shortName)})</th>
+                    <th>Tỷ lệ Khách (XS AI)</th>
+                  </tr>
+                </thead>
+                <tbody>${ahRows}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-head-bar">
+              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Tài / Xỉu (Over / Under) &amp; Xác Suất AI</h4>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mốc bàn thắng</th>
+                    <th>Cửa Tài (XS AI)</th>
+                    <th>Cửa Xỉu (XS AI)</th>
+                  </tr>
+                </thead>
+                <tbody>${ouRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     if (!detail) {
       return `<div class="state-card" style="border:none;padding:28px"><div class="spinner"></div><p class="state-desc">Đang tải dữ liệu Matchsheet &amp; Đội hình...</p></div>`;
     }
 
     if (activeTab === "stats") {
       if (!detail.stats || detail.stats.length === 0) {
-        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa đá hoặc giải chưa cung cấp boxscore).</p>`;
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa bắt đầu hoặc giải chưa cung cấp boxscore). Chuyển sang tab <strong>🤖 Dự đoán AI</strong> hoặc <strong>💹 Tỷ lệ kèo</strong> để xem phân tích trước trận!</p>`;
       }
       return detail.stats
         .map((st) => {
@@ -1231,37 +1751,6 @@ window.WH_RENDER = (() => {
       `;
     }
 
-    if (activeTab === "odds") {
-      const o = detail.odds || match.odds;
-      if (!o) {
-        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Chưa có dữ liệu tỷ lệ kèo cho trận đấu này.</p>`;
-      }
-      return `
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-label">Nhà cái tham chiếu</div>
-            <div class="kpi-value" style="font-size:1.05rem">${esc(o.provider)}</div>
-            <div class="kpi-sub">${esc(o.details || "Tỷ lệ châu Âu & Tài Xỉu")}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Kèo Chấp (Spread)</div>
-            <div class="kpi-value num">${o.spread !== null ? (o.spread > 0 ? `+${o.spread}` : o.spread) : "—"}</div>
-            <div class="kpi-sub num">Chủ ${esc(o.homeSpreadOdds || "-")} • Khách ${esc(o.awaySpreadOdds || "-")}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Kèo Tài / Xỉu</div>
-            <div class="kpi-value num">${o.overUnder ?? "—"}</div>
-            <div class="kpi-sub num">Tài ${esc(o.overOdds || "-")} • Xỉu ${esc(o.underOdds || "-")}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Kèo 1X2 (Decimal)</div>
-            <div class="kpi-value num" style="font-size:1.05rem">${esc(o.homeMl || "-")} / ${esc(o.drawMl || "-")} / ${esc(o.awayMl || "-")}</div>
-            <div class="kpi-sub">Chủ / Hòa / Khách</div>
-          </div>
-        </div>
-      `;
-    }
-
     return "";
   }
 
@@ -1270,6 +1759,7 @@ window.WH_RENDER = (() => {
     formatVnTime,
     teamLogoHtml,
     renderMatchesView,
+    renderAiHubView,
     renderStandingsView,
     renderAnalyticsView,
     renderOverviewHub,

@@ -95,41 +95,128 @@ window.SoccerData = (() => {
     throw lastErr || new Error("All text endpoints failed");
   }
 
-  // Convert American odds (-155, +125) to Decimal odds (1.65, 2.25)
+  // Convert American odds (-155, +125, "EVEN", "-105") to Decimal odds ("1.65", "2.25", "2.00")
   function americanToDecimal(val) {
     if (val === null || val === undefined || val === "") return null;
-    const n = Number(val);
+    const str = String(val).trim().toUpperCase();
+    if (str === "EVEN" || str === "EV" || str === "PK") return "2.00";
+    const n = Number(str.replace("+", ""));
     if (!Number.isFinite(n) || n === 0) return null;
     if (n > 0) return (1 + n / 100).toFixed(2);
     return (1 + 100 / Math.abs(n)).toFixed(2);
   }
 
+  function parseLineNum(val) {
+    if (val === null || val === undefined || val === "") return null;
+    const str = String(val).trim().toUpperCase();
+    if (str === "PK" || str === "EVEN") return 0;
+    const m = str.match(/([+-]?\d+(\.\d+)?)/);
+    return m ? parseFloat(m[1]) : null;
+  }
+
   function parseEspnOdds(oddsList) {
     if (!Array.isArray(oddsList) || oddsList.length === 0) return null;
-    const o = oddsList.find((x) => x && (x.overUnder || x.homeTeamOdds || x.details));
+    const o = oddsList.find(
+      (x) =>
+        x &&
+        (x.pointSpread ||
+          x.total ||
+          x.moneyline ||
+          x.overUnder !== undefined ||
+          x.homeTeamOdds ||
+          x.details)
+    );
     if (!o) return null;
-    const spread = o.spread !== undefined && o.spread !== null ? Number(o.spread) : null;
-    const overUnder = o.overUnder !== undefined && o.overUnder !== null ? Number(o.overUnder) : null;
-    const homeMl = americanToDecimal(o.homeTeamOdds?.moneyLine);
-    const awayMl = americanToDecimal(o.awayTeamOdds?.moneyLine);
-    const drawMl = americanToDecimal(o.drawOdds?.moneyLine);
-    const overOdds = americanToDecimal(o.overOdds);
-    const underOdds = americanToDecimal(o.underOdds);
-    const homeSpreadOdds = americanToDecimal(o.homeTeamOdds?.spreadOdds);
-    const awaySpreadOdds = americanToDecimal(o.awayTeamOdds?.spreadOdds);
-    if (!spread && !overUnder && !homeMl && !o.details) return null;
+
+    // 1. Asian Handicap / Spread (home perspective: negative means home gives handicap)
+    const psHome = o.pointSpread?.home?.close || o.pointSpread?.home?.open;
+    const psAway = o.pointSpread?.away?.close || o.pointSpread?.away?.open;
+    let homeSpread = parseLineNum(psHome?.line);
+    let awaySpread = parseLineNum(psAway?.line);
+
+    if (homeSpread === null && o.spread !== undefined && o.spread !== null) {
+      homeSpread = Number(o.spread);
+    }
+    if (homeSpread !== null && awaySpread === null) {
+      awaySpread = homeSpread === 0 ? 0 : -homeSpread;
+    } else if (awaySpread !== null && homeSpread === null) {
+      homeSpread = awaySpread === 0 ? 0 : -awaySpread;
+    }
+
+    const homeSpreadOdds =
+      americanToDecimal(psHome?.odds) ||
+      americanToDecimal(o.homeTeamOdds?.spreadOdds) ||
+      (o.homeTeamOdds?.current?.spread?.decimal
+        ? Number(o.homeTeamOdds.current.spread.decimal).toFixed(2)
+        : null);
+    const awaySpreadOdds =
+      americanToDecimal(psAway?.odds) ||
+      americanToDecimal(o.awayTeamOdds?.spreadOdds) ||
+      (o.awayTeamOdds?.current?.spread?.decimal
+        ? Number(o.awayTeamOdds.current.spread.decimal).toFixed(2)
+        : null);
+
+    // 2. Over / Under (Tài / Xỉu)
+    const totOver = o.total?.over?.close || o.total?.over?.open;
+    const totUnder = o.total?.under?.close || o.total?.under?.open;
+    let overUnder = parseLineNum(totOver?.line);
+    if (overUnder === null && o.overUnder !== undefined && o.overUnder !== null) {
+      overUnder = Number(o.overUnder);
+    }
+    const overOdds =
+      americanToDecimal(totOver?.odds) || americanToDecimal(o.overOdds);
+    const underOdds =
+      americanToDecimal(totUnder?.odds) || americanToDecimal(o.underOdds);
+
+    // 3. 1X2 Moneyline (Kèo chính)
+    const mlHome = o.moneyline?.home?.close || o.moneyline?.home?.open;
+    const mlDraw = o.moneyline?.draw?.close || o.moneyline?.draw?.open;
+    const mlAway = o.moneyline?.away?.close || o.moneyline?.away?.open;
+
+    const homeMl =
+      americanToDecimal(mlHome?.odds) ||
+      americanToDecimal(o.homeTeamOdds?.moneyLine) ||
+      (o.homeTeamOdds?.current?.moneyLine?.decimal
+        ? Number(o.homeTeamOdds.current.moneyLine.decimal).toFixed(2)
+        : null);
+    const drawMl =
+      americanToDecimal(mlDraw?.odds) ||
+      americanToDecimal(o.drawOdds?.moneyLine) ||
+      (o.drawOdds?.current?.moneyLine?.decimal
+        ? Number(o.drawOdds.current.moneyLine.decimal).toFixed(2)
+        : null);
+    const awayMl =
+      americanToDecimal(mlAway?.odds) ||
+      americanToDecimal(o.awayTeamOdds?.moneyLine) ||
+      (o.awayTeamOdds?.current?.moneyLine?.decimal
+        ? Number(o.awayTeamOdds.current.moneyLine.decimal).toFixed(2)
+        : null);
+
+    if (
+      homeSpread === null &&
+      overUnder === null &&
+      !homeMl &&
+      !awayMl &&
+      !o.details
+    ) {
+      return null;
+    }
+
     return {
-      provider: o.provider?.name || "ESPN Odds",
+      isLiveBookmaker: true,
+      provider: o.provider?.displayName || o.provider?.name || "DraftKings",
       details: o.details || "",
-      spread,
+      spread: homeSpread,
+      homeSpread,
+      awaySpread,
+      homeSpreadOdds,
+      awaySpreadOdds,
       overUnder,
+      overOdds,
+      underOdds,
       homeMl,
       drawMl,
       awayMl,
-      overOdds,
-      underOdds,
-      homeSpreadOdds,
-      awaySpreadOdds,
     };
   }
 
@@ -198,7 +285,7 @@ window.SoccerData = (() => {
       isFinished,
       isUpcoming,
       venue: comp.venue?.fullName || "",
-      round: ev.season?.slug || comp.notes?.[0]?.headline || "",
+      round: comp.notes?.[0]?.headline || "",
       home: {
         id: homeId,
         name: homeComp.team?.displayName || homeComp.team?.name || "",
