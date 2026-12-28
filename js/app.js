@@ -11,10 +11,11 @@ window.WH_APP = (() => {
     isManUnited,
   } = window.WH_CONFIG;
   const SD = window.SoccerData;
+  const PRED = window.WH_PREDICTOR;
   const R = window.WH_RENDER;
 
   const state = {
-    view: "matches", // 'matches' | 'standings' | 'analytics' | 'overview'
+    view: "matches", // 'matches' | 'ai' | 'standings' | 'analytics' | 'overview'
     dateMode: "today", // 'yesterday' | 'today' | 'tomorrow' | 'custom'
     selectedDate: getVietnamDateString(0),
     leagueFilter: "all", // 'all' | leagueKey
@@ -25,25 +26,36 @@ window.WH_APP = (() => {
     sortDir: "desc",
     searchQuery: "",
 
+    // AI Simulator state
+    simLeague: "ENG-Premier League",
+    simHome: "",
+    simAway: "",
+    aiUpcomingCache: null,
+
     // Loaded data
     matchesByDate: new Map(),
     vleagueFallback: null,
     standingsByLeague: new Map(),
     analyticsByLeague: new Map(),
     leadersByLeague: new Map(),
+    predictionsByMatchId: new Map(),
     overviewItems: null,
 
     // Modal state
     activeMatch: null,
     activeMatchDetail: null,
-    modalTab: "stats",
+    activeMatchPred: null,
+    modalTab: "ai",
   };
 
   function el(id) {
     return document.getElementById(id);
   }
 
-  function showLoading(title = "Đang đồng bộ dữ liệu...", sub = "ESPN • Football-Data.co.uk • V.League 1") {
+  function showLoading(
+    title = "Đang đồng bộ dữ liệu...",
+    sub = "ESPN • Football-Data.co.uk (xG) • V.League 1 • Mô hình AI Dixon-Coles"
+  ) {
     const c = el("app-content");
     if (!c) return;
     c.innerHTML = `
@@ -67,17 +79,55 @@ window.WH_APP = (() => {
     setDot("src-dot-vl", h.vleague);
   }
 
+  async function ensureLeagueContext(leagueKeys, force = false) {
+    const unique = Array.from(new Set(leagueKeys)).filter((k) => LEAGUE_MAP[k]);
+    await Promise.all(
+      unique.map(async (key) => {
+        if (force || !state.analyticsByLeague.has(key)) {
+          const an = await SD.fetchLeagueAnalytics(key, force).catch(() => null);
+          if (an) state.analyticsByLeague.set(key, an);
+        }
+        if (force || !state.standingsByLeague.has(key)) {
+          const st = await SD.fetchStandings(key, force).catch(() => null);
+          if (st) state.standingsByLeague.set(key, st);
+        }
+      })
+    );
+  }
+
+  function computePredictionForMatch(match, overrideOdds = null) {
+    const analytics = state.analyticsByLeague.get(match.leagueKey) || null;
+    const standings = state.standingsByLeague.get(match.leagueKey) || null;
+    const pred = PRED.predictMatch({
+      homeName: match.home.name,
+      awayName: match.away.name,
+      homeForm: match.home.form,
+      awayForm: match.away.form,
+      leagueName: match.leagueName,
+      analytics,
+      standings,
+      bookmakerOdds: overrideOdds || match.odds,
+    });
+    state.predictionsByMatchId.set(match.id, pred);
+    return pred;
+  }
+
+  async function enrichMatchesWithPredictions(matches, force = false) {
+    if (!matches || matches.length === 0) return;
+    const leagueKeys = matches.map((m) => m.leagueKey);
+    await ensureLeagueContext(leagueKeys, force);
+    matches.forEach((m) => computePredictionForMatch(m));
+  }
+
   function renderToolbar() {
     const dateRow = el("matches-date-controls");
     const strip = el("league-filter-strip");
     if (!strip) return;
 
-    // Show date controls only in matches view
     if (dateRow) {
       dateRow.classList.toggle("hidden", state.view !== "matches");
     }
 
-    // Highlight active date segmented button
     ["yesterday", "today", "tomorrow"].forEach((m) => {
       const btn = el(`date-btn-${m}`);
       if (btn) btn.classList.toggle("active", state.dateMode === m);
@@ -85,7 +135,6 @@ window.WH_APP = (() => {
     const picker = el("date-picker");
     if (picker) picker.value = state.selectedDate;
 
-    // Hide league filter strip on multi-league overview tab
     if (state.view === "overview") {
       strip.classList.add("hidden");
       return;
@@ -96,13 +145,12 @@ window.WH_APP = (() => {
     const otherLeagues = LEAGUES.filter((l) => !l.featured);
 
     const activeKey =
-      state.view === "matches"
+      state.view === "matches" || state.view === "ai"
         ? state.leagueFilter
         : state.view === "standings"
           ? state.standingsLeague
           : state.analyticsLeague;
 
-    // For analytics tab, show leagues that have analytics (all featured + Bundesliga + Ligue 1)
     const allowedOthers =
       state.view === "analytics"
         ? otherLeagues.filter((l) => l.matchHistory || l.key === "INT-Europa League")
@@ -119,7 +167,7 @@ window.WH_APP = (() => {
     };
 
     const allPill =
-      state.view === "matches"
+      state.view === "matches" || state.view === "ai"
         ? `<button class="league-pill ${activeKey === "all" ? "active" : ""}" onclick="window.WH_APP.selectLeague('all')">
              ⚽ Tất cả ${countFor("all")}
            </button>`
@@ -160,9 +208,11 @@ window.WH_APP = (() => {
   }
 
   function renderNavTabs() {
-    ["matches", "standings", "analytics", "overview"].forEach((v) => {
+    ["matches", "ai", "standings", "analytics", "overview"].forEach((v) => {
       const btn = el(`nav-${v}`);
       if (btn) btn.classList.toggle("active", state.view === v);
+      const mbtn = el(`mnav-${v}`);
+      if (mbtn) mbtn.classList.toggle("active", state.view === v);
     });
   }
 
@@ -186,6 +236,56 @@ window.WH_APP = (() => {
     return out;
   }
 
+  async function loadUpcomingForAiHub(force = false) {
+    if (state.aiUpcomingCache && !force) return state.aiUpcomingCache;
+    const dates = [
+      getVietnamDateString(0),
+      getVietnamDateString(1),
+      getVietnamDateString(2),
+      getVietnamDateString(3),
+    ];
+    const [dayLists, vlData] = await Promise.all([
+      Promise.all(
+        dates.map(async (d) => {
+          let list = state.matchesByDate.get(d);
+          if (!list || force) {
+            list = await SD.fetchMatchesByDate(d, force);
+            state.matchesByDate.set(d, list);
+          }
+          return list;
+        })
+      ),
+      SD.fetchVLeagueRecentAndUpcoming(force),
+    ]);
+
+    state.vleagueFallback = vlData;
+
+    const seen = new Set();
+    const upcoming = [];
+    [...dayLists.flat(), ...(vlData?.upcoming || []).slice(0, 7)].forEach((m) => {
+      if (seen.has(m.id)) return;
+      if (!m.isUpcoming && !m.isLive) return;
+      seen.add(m.id);
+      upcoming.push(m);
+    });
+
+    await enrichMatchesWithPredictions(upcoming, force);
+
+    const paired = upcoming
+      .map((match) => ({
+        match,
+        pred: state.predictionsByMatchId.get(match.id) || computePredictionForMatch(match),
+      }))
+      .sort((a, b) => {
+        const pDiff = (a.match.leaguePriority || 99) - (b.match.leaguePriority || 99);
+        if (pDiff !== 0) return pDiff;
+        return b.pred.confidencePct - a.pred.confidencePct;
+      });
+
+    state.aiUpcomingCache = paired;
+    return paired;
+  }
+
   async function renderCurrentView(force = false) {
     renderNavTabs();
     renderToolbar();
@@ -197,8 +297,8 @@ window.WH_APP = (() => {
       let list = state.matchesByDate.get(state.selectedDate);
       if (!list || force) {
         showLoading(
-          "Đang tải lịch thi đấu & tỷ số trực tiếp...",
-          "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1 và các giải hàng đầu"
+          "Đang đồng bộ lịch thi đấu & dự đoán AI...",
+          "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1"
         );
         list = await SD.fetchMatchesByDate(state.selectedDate, force);
         state.matchesByDate.set(state.selectedDate, list);
@@ -208,16 +308,74 @@ window.WH_APP = (() => {
         state.vleagueFallback = await SD.fetchVLeagueRecentAndUpcoming(force);
       }
 
-      renderToolbar(); // refresh counts
+      const toEnrich = [...list];
+      if (state.leagueFilter === "VNM-V.League 1" && state.vleagueFallback) {
+        toEnrich.push(...state.vleagueFallback.upcoming, ...state.vleagueFallback.recent);
+      }
+      await enrichMatchesWithPredictions(toEnrich, false);
+
+      renderToolbar();
       updateSourceHealthBadges();
 
       const filtered = filterMatches(list);
       container.innerHTML = R.renderMatchesView({
         matches: filtered,
+        predictionsMap: state.predictionsByMatchId,
         isMorning: isMorningHoursVN(),
         dateMode: state.dateMode,
         leagueFilter: state.leagueFilter,
         vleagueFallback: state.vleagueFallback,
+      });
+      return;
+    }
+
+    if (state.view === "ai") {
+      showLoading(
+        "Đang chạy mô hình AI Dixon-Coles xG cho các giải ưu tiên...",
+        "Tổng hợp dữ liệu xG, BXH, sân nhà/khách và tỷ lệ nhà cái cho 4 ngày tới"
+      );
+      await ensureLeagueContext([state.simLeague], force);
+      const upcomingPredictions = await loadUpcomingForAiHub(force);
+      updateSourceHealthBadges();
+
+      const simStd = state.standingsByLeague.get(state.simLeague);
+      const simAn = state.analyticsByLeague.get(state.simLeague);
+      const simTeams = (simStd?.groups?.[0]?.rows || []).map((r) => ({
+        rank: r.rank,
+        name: r.name,
+        shortName: r.shortName,
+        pts: r.pts,
+      }));
+
+      if (simTeams.length >= 2) {
+        if (!simTeams.some((t) => t.name === state.simHome)) {
+          state.simHome = simTeams[0].name;
+        }
+        if (!simTeams.some((t) => t.name === state.simAway) || state.simAway === state.simHome) {
+          state.simAway = simTeams.find((t) => t.name !== state.simHome)?.name || simTeams[1].name;
+        }
+      }
+
+      const simPrediction =
+        state.simHome && state.simAway
+          ? PRED.predictMatch({
+              homeName: state.simHome,
+              awayName: state.simAway,
+              leagueName: LEAGUE_MAP[state.simLeague]?.name || "",
+              analytics: simAn,
+              standings: simStd,
+            })
+          : null;
+
+      container.innerHTML = R.renderAiHubView({
+        simLeague: state.simLeague,
+        simTeams,
+        simHome: state.simHome,
+        simAway: state.simAway,
+        simPrediction,
+        upcomingPredictions,
+        leagueFilter: state.leagueFilter,
+        searchQuery: state.searchQuery,
       });
       return;
     }
@@ -295,6 +453,9 @@ window.WH_APP = (() => {
   // =========================================================================
   function switchView(view) {
     state.view = view;
+    if (window.innerWidth <= 680) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     renderCurrentView(false);
   }
 
@@ -314,7 +475,7 @@ window.WH_APP = (() => {
   }
 
   function selectLeague(key) {
-    if (state.view === "matches") {
+    if (state.view === "matches" || state.view === "ai") {
       state.leagueFilter = key;
     } else if (state.view === "standings") {
       state.standingsLeague = key;
@@ -324,6 +485,30 @@ window.WH_APP = (() => {
       state.sortField = "pts";
       state.sortDir = "desc";
     }
+    renderCurrentView(false);
+  }
+
+  function setSimLeague(key) {
+    state.simLeague = key;
+    state.simHome = "";
+    state.simAway = "";
+    renderCurrentView(false);
+  }
+
+  function setSimHome(name) {
+    state.simHome = name;
+    renderCurrentView(false);
+  }
+
+  function setSimAway(name) {
+    state.simAway = name;
+    renderCurrentView(false);
+  }
+
+  function swapSimTeams() {
+    const tmp = state.simHome;
+    state.simHome = state.simAway;
+    state.simAway = tmp;
     renderCurrentView(false);
   }
 
@@ -371,8 +556,10 @@ window.WH_APP = (() => {
       state.standingsByLeague.clear();
       state.analyticsByLeague.clear();
       state.leadersByLeague.clear();
+      state.predictionsByMatchId.clear();
       state.vleagueFallback = null;
       state.overviewItems = null;
+      state.aiUpcomingCache = null;
       await renderCurrentView(true);
     } finally {
       if (icon) icon.classList.remove("spin");
@@ -392,15 +579,21 @@ window.WH_APP = (() => {
       const m = all.find((x) => x.id === id);
       if (m) return m;
     }
+    if (state.aiUpcomingCache) {
+      const found = state.aiUpcomingCache.find((x) => x.match.id === id);
+      if (found) return found.match;
+    }
     return null;
   }
 
-  async function openMatchModal(matchId) {
+  async function openMatchModal(matchId, preferredTab = "ai") {
     const match = findMatchById(matchId);
     if (!match) return;
     state.activeMatch = match;
     state.activeMatchDetail = null;
-    state.modalTab = match.source === "livescore" ? "timeline" : "stats";
+    state.activeMatchPred =
+      state.predictionsByMatchId.get(match.id) || computePredictionForMatch(match);
+    state.modalTab = preferredTab || (match.isUpcoming ? "ai" : "stats");
 
     const backdrop = el("match-modal");
     if (!backdrop) return;
@@ -426,39 +619,49 @@ window.WH_APP = (() => {
     `;
 
     renderModalTabs();
-    el("modal-body").innerHTML = R.renderMatchModalBody(match, null, state.modalTab);
+    el("modal-body").innerHTML = R.renderMatchModalBody(
+      match,
+      null,
+      state.activeMatchPred,
+      state.modalTab
+    );
 
     try {
       const detail = await SD.fetchMatchDetail(match);
       state.activeMatchDetail = detail || { stats: [], rosters: [], timeline: [], odds: match.odds };
+      // If summary brought richer pickcenter odds, re-calibrate prediction with them
+      if (detail?.odds) {
+        state.activeMatchPred = computePredictionForMatch(match, detail.odds);
+      }
       if (state.activeMatch?.id === match.id) {
-        if (state.activeMatchDetail.stats.length === 0 && state.modalTab === "stats") {
-          state.modalTab =
-            state.activeMatchDetail.timeline.length > 0
-              ? "timeline"
-              : state.activeMatchDetail.odds || match.odds
-                ? "odds"
-                : "stats";
-          renderModalTabs();
-        }
         el("modal-body").innerHTML = R.renderMatchModalBody(
           match,
           state.activeMatchDetail,
+          state.activeMatchPred,
           state.modalTab
         );
       }
     } catch (err) {
       console.warn("Failed to load match detail:", err);
-      el("modal-body").innerHTML = `<p style="text-align:center;color:var(--ink-muted);padding:24px">Không thể tải chi tiết trận đấu lúc này.</p>`;
+      state.activeMatchDetail = { stats: [], rosters: [], timeline: [], odds: match.odds };
+      if (state.activeMatch?.id === match.id) {
+        el("modal-body").innerHTML = R.renderMatchModalBody(
+          match,
+          state.activeMatchDetail,
+          state.activeMatchPred,
+          state.modalTab
+        );
+      }
     }
   }
 
   function renderModalTabs() {
     const tabs = [
+      { id: "ai", label: "🤖 Dự đoán AI" },
+      { id: "odds", label: "💹 Kèo Châu Á & 1X2" },
       { id: "stats", label: "📊 Thống kê" },
       { id: "timeline", label: "⏱️ Diễn biến" },
       { id: "lineups", label: "👥 Đội hình" },
-      { id: "odds", label: "💹 Tỷ lệ kèo" },
     ];
     el("modal-tabs").innerHTML = tabs
       .map(
@@ -475,6 +678,7 @@ window.WH_APP = (() => {
       el("modal-body").innerHTML = R.renderMatchModalBody(
         state.activeMatch,
         state.activeMatchDetail,
+        state.activeMatchPred,
         tabId
       );
     }
@@ -509,6 +713,10 @@ window.WH_APP = (() => {
     setDateMode,
     setCustomDate,
     selectLeague,
+    setSimLeague,
+    setSimHome,
+    setSimAway,
+    swapSimTeams,
     setAnalyticsSubTab,
     sortAnalytics,
     handleSearch,
