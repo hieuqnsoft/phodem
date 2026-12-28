@@ -2187,92 +2187,644 @@ img {
 }
 
 /* ==========================================================================
-   RESPONSIVE ADJUSTMENTS
+   MOBILE FIXED BOTTOM NAVIGATION BAR (HIDDEN ON DESKTOP)
+   ========================================================================== */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* Touch & overflow safeguards across all viewports */
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.league-strip,
+.table-scroll,
+.modal-tabs,
+.nav-inner {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   RESPONSIVE MOBILE OPTIMIZATION (<= 680px & <= 400px)
    ========================================================================== */
 @media (max-width: 680px) {
-  .header-inner {
-    padding: 10px 12px;
+  html {
+    font-size: 13.5px;
   }
+
+  /* Slim single-row sticky mobile header */
+  .site-header .nav-bar {
+    display: none;
+  }
+
+  .header-inner {
+    padding: 9px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    gap: 9px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .brand-text h1 {
+    font-size: 1.05rem;
+    gap: 6px;
+  }
+
+  .brand-tag {
+    font-size: 0.62rem;
+    padding: 1px 6px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
   .season-pill {
     display: none;
   }
+
+  .header-actions .btn-primary {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    border-radius: 10px;
+    min-height: 34px;
+  }
+
+  /* Native Fixed Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+    padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+  }
+
+  .mnav-btn {
+    position: relative;
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    color: var(--ink-muted);
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .mnav-btn.active {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+  }
+
+  .mnav-btn.active::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 24%;
+    right: 24%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--accent);
+  }
+
+  .mnav-icon {
+    font-size: 1.15rem;
+    line-height: 1.1;
+  }
+
+  .mnav-label {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  /* Main Container & Footer clearance for bottom nav */
   .main-wrap {
-    padding: 12px 10px 32px;
+    padding: 10px 10px 24px;
+    gap: 12px;
   }
+
+  .site-footer {
+    padding: 14px 12px calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  /* Toolbar Mobile Ergonomics */
   .toolbar-card {
-    padding: 12px;
+    padding: 10px 11px;
+    border-radius: 14px;
+    gap: 9px;
   }
+
+  .toolbar-row {
+    gap: 8px;
+  }
+
+  #matches-date-controls:not(.hidden) {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    gap: 6px !important;
+    align-items: center;
+  }
+
+  #matches-date-controls .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+    padding: 3px;
+  }
+
+  #matches-date-controls .seg-btn {
+    padding: 7px 4px;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .date-picker-input {
+    padding: 7px 6px;
+    font-size: 0.76rem;
+    max-width: 122px;
+  }
+
   .search-box {
     max-width: none;
     width: 100%;
+    min-width: 0;
   }
-  .match-body {
-    gap: 8px;
-  }
-  .team-logo,
-  .team-logo-fallback {
-    width: 22px;
-    height: 22px;
-  }
-  .team-name {
+
+  .search-input {
+    padding: 8px 12px 8px 34px;
     font-size: 0.85rem;
+    min-height: 38px;
   }
-  .score-center {
-    min-width: 66px;
+
+  .league-strip {
+    padding-top: 8px;
+    gap: 6px;
+    scroll-snap-type: x proximity;
   }
-  .score-pill {
-    padding: 4px 10px;
-    font-size: 0.88rem;
+
+  .strip-label {
+    display: none;
   }
-  .lineup-grid {
-    grid-template-columns: 1fr;
+
+  .league-pill {
+    padding: 6px 11px;
+    font-size: 0.78rem;
+    min-height: 34px;
+    scroll-snap-align: start;
   }
-  .bar-compare-row {
-    grid-template-columns: 112px 1fr 44px;
-    gap: 8px;
+
+  .league-select {
+    min-height: 34px;
+    font-size: 0.78rem;
   }
+
+  /* Section Header */
+  .section-header {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .section-title {
+    font-size: 0.86rem;
+  }
+
+  /* 8xbet Mobile Match Card */
+  .league-card {
+    border-radius: 14px;
+    margin-bottom: 10px;
+  }
+
+  .league-card-head {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .league-name {
+    font-size: 0.86rem;
+  }
+
+  .league-crest {
+    width: 18px;
+    height: 18px;
+  }
+
   .sb-col-headers {
-    width: 222px;
-    gap: 5px;
-    font-size: 0.66rem;
+    width: 210px;
+    gap: 4px;
+    font-size: 0.64rem;
   }
+
+  .sb-match-row {
+    padding: 10px 10px;
+  }
+
+  .sb-top-bar {
+    margin-bottom: 7px;
+    gap: 5px;
+    font-size: 0.72rem;
+  }
+
+  .sb-code-pill {
+    display: none;
+  }
+
+  .ai-quick-pill {
+    font-size: 0.68rem;
+    padding: 2px 8px;
+  }
+
   .sb-main-grid {
-    grid-template-columns: minmax(0, 1fr) 222px;
+    grid-template-columns: minmax(0, 1fr) 210px;
     gap: 8px;
   }
-  .sb-odds-grid {
-    width: 222px;
-    gap: 5px;
+
+  .sb-teams-col {
+    gap: 7px;
   }
-  .sb-match-row {
-    padding: 10px 11px;
+
+  .sb-team-ident {
+    gap: 6px;
   }
-  .sb-team-name {
-    font-size: 0.83rem;
-  }
+
   .sb-team-logo,
   .sb-team-logo-fb {
     width: 18px;
     height: 18px;
   }
-  .sb-draw-meta {
-    padding-left: 26px;
+
+  .sb-team-name {
+    font-size: 0.82rem;
   }
+
+  .sb-score-num {
+    font-size: 0.94rem;
+  }
+
+  .sb-draw-meta {
+    padding-left: 24px;
+    font-size: 0.68rem;
+  }
+
+  .sb-odds-grid {
+    width: 210px;
+    gap: 4px;
+  }
+
+  .sb-odds-col {
+    gap: 4px;
+  }
+
   .odd-box {
     padding: 5px 3px;
-    min-height: 40px;
+    min-height: 41px;
+    border-radius: 9px;
   }
+
+  .odd-box.compact-1x2 {
+    min-height: 26px;
+    padding: 2px 5px;
+  }
+
+  .odd-line {
+    font-size: 0.63rem;
+  }
+
   .odd-price {
     font-size: 0.8rem;
   }
-  .odd-line {
-    font-size: 0.64rem;
+
+  .odd-box.compact-1x2 .odd-price {
+    font-size: 0.75rem;
   }
+
+  .sb-footer-bar {
+    margin-top: 8px;
+    padding-top: 7px;
+    gap: 6px;
+  }
+
+  .inline-events {
+    min-width: 100%;
+    font-size: 0.73rem;
+    gap: 4px 10px;
+  }
+
+  .sb-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .sb-actions .btn-detail {
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 0.76rem;
+    min-height: 34px;
+  }
+
+  /* Finished Match Row Mobile */
+  .match-row {
+    padding: 10px 10px;
+  }
+
+  .match-body {
+    gap: 6px;
+  }
+
+  .team-logo,
+  .team-logo-fallback {
+    width: 22px;
+    height: 22px;
+  }
+
+  .team-name {
+    font-size: 0.84rem;
+  }
+
+  .score-center {
+    min-width: 62px;
+  }
+
+  .score-pill {
+    padding: 4px 10px;
+    font-size: 0.88rem;
+  }
+
+  /* KPI Grid — Clean 2 columns on mobile */
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .kpi-card {
+    padding: 10px 11px;
+  }
+
+  .kpi-value {
+    font-size: 1.15rem;
+  }
+
+  /* Tables with Sticky # and CLB Columns on Mobile Horizontal Scroll */
+  .table-card {
+    border-radius: 14px;
+  }
+
+  .table-head-bar {
+    padding: 11px 12px;
+    gap: 8px;
+  }
+
+  .table-title {
+    font-size: 0.94rem;
+    flex-wrap: wrap;
+  }
+
+  .data-table {
+    font-size: 0.78rem;
+  }
+
+  .data-table th {
+    padding: 8px 6px;
+    font-size: 0.66rem;
+  }
+
+  .data-table td {
+    padding: 8px 6px;
+  }
+
+  .table-scroll .data-table.sticky-team-table th:first-child,
+  .table-scroll .data-table.sticky-team-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--bg-surface);
+    min-width: 34px;
+    width: 34px;
+  }
+
+  .table-scroll .data-table.sticky-team-table th:first-child {
+    background: var(--bg-subtle);
+    z-index: 3;
+  }
+
+  .table-scroll .data-table.sticky-team-table th:nth-child(2),
+  .table-scroll .data-table.sticky-team-table td:nth-child(2) {
+    position: sticky;
+    left: 34px;
+    z-index: 2;
+    background: var(--bg-surface);
+    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+  }
+
+  .table-scroll .data-table.sticky-team-table th:nth-child(2) {
+    background: var(--bg-subtle);
+    z-index: 3;
+  }
+
+  .team-cell {
+    min-width: 104px;
+    gap: 6px;
+  }
+
+  .team-cell img {
+    width: 18px;
+    height: 18px;
+  }
+
+  .team-cell-name {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* AI Simulator & AI Prediction Cards Mobile */
+  .ai-simulator-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+    gap: 11px;
+  }
+
   .ai-sim-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
-  .ai-cards-grid {
+
+  .ai-sim-controls .ai-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .ai-sim-controls button {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ai-cards-grid,
+  .overview-grid,
+  .leaders-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .ai-pred-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+    gap: 10px;
+  }
+
+  .ai-picks-grid {
+    gap: 6px;
+  }
+
+  .ai-pick-box {
+    padding: 7px 8px;
+  }
+
+  .ai-pick-val {
+    font-size: 0.78rem;
+  }
+
+  .score-chip {
+    font-size: 0.72rem;
+    padding: 3px 7px;
+  }
+
+  /* Multi-League Cards & Bar Comparison Mobile */
+  .league-summary-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+  }
+
+  .bar-compare-row {
+    grid-template-columns: 108px 1fr 48px;
+    gap: 8px;
+    font-size: 0.78rem;
+  }
+
+  /* Mobile Bottom Sheet Match Center Modal */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-panel {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .modal-panel::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
+
+  .modal-header {
+    padding: 10px 14px 12px;
+  }
+
+  .modal-close {
+    width: 36px;
+    height: 36px;
+  }
+
+  .modal-scoreboard {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .modal-tabs {
+    padding: 7px 10px;
+  }
+
+  .modal-tabs .seg-btn {
+    padding: 7px 10px;
+    font-size: 0.76rem;
+  }
+
+  .modal-body {
+    padding: 12px 14px 18px;
+  }
+
+  .lineup-grid {
     grid-template-columns: 1fr;
   }
 }
+
+/* Extra-small phones (360px - 420px) */
+@media (max-width: 420px) {
+  .league-meta-tag {
+    display: none;
+  }
+  .sb-col-headers {
+    width: 192px;
+    font-size: 0.61rem;
+  }
+  .sb-main-grid {
+    grid-template-columns: minmax(0, 1fr) 192px;
+    gap: 6px;
+  }
+  .sb-odds-grid {
+    width: 192px;
+    gap: 3px;
+  }
+  .sb-team-logo,
+  .sb-team-logo-fb {
+    display: none;
+  }
+  .sb-draw-meta {
+    padding-left: 0;
+  }
+  .sb-team-name {
+    font-size: 0.8rem;
+  }
+  .odd-price {
+    font-size: 0.76rem;
+  }
+  .odd-line {
+    font-size: 0.6rem;
+  }
+}
+
 

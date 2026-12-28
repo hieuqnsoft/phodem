@@ -262,14 +262,14 @@ window.WH_RENDER = (() => {
               </div>
             </div>
 
-            <!-- Cột 3: Kèo Chính 1X2 (Chủ / Hòa / Khách) -->
+            <!-- Cột 3: Kèo Chính 1X2 (1 / X / 2) -->
             <div class="sb-odds-col col-1x2">
               <div
                 class="odd-box compact-1x2 ${pred?.pickSide === "home" ? "ai-fav" : ""}"
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
                 title="Chủ nhà thắng (1)"
               >
-                <span class="odd-line">Chủ</span>
+                <span class="odd-line">1</span>
                 <span class="odd-price">${esc(o.homeMl)}</span>
               </div>
               <div
@@ -277,7 +277,7 @@ window.WH_RENDER = (() => {
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
                 title="Hòa (X)"
               >
-                <span class="odd-line">Hòa</span>
+                <span class="odd-line">X</span>
                 <span class="odd-price">${esc(o.drawMl)}</span>
               </div>
               <div
@@ -285,7 +285,7 @@ window.WH_RENDER = (() => {
                 onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')"
                 title="Đội khách thắng (2)"
               >
-                <span class="odd-line">Khách</span>
+                <span class="odd-line">2</span>
                 <span class="odd-price">${esc(o.awayMl)}</span>
               </div>
             </div>
@@ -915,7 +915,7 @@ window.WH_RENDER = (() => {
               </button>
             </div>
             <div class="table-scroll">
-              <table class="data-table">
+              <table class="data-table sticky-team-table">
                 <thead>
                   <tr>
                     <th style="width:44px">#</th>
@@ -1113,7 +1113,7 @@ window.WH_RENDER = (() => {
               </div>
             </div>
             <div class="table-scroll">
-              <table class="data-table">
+              <table class="data-table sticky-team-table">
                 <thead>
                   <tr>
                     <th>#</th>
@@ -1179,7 +1179,7 @@ window.WH_RENDER = (() => {
               </div>
             </div>
             <div class="table-scroll">
-              <table class="data-table">
+              <table class="data-table sticky-team-table">
                 <thead>
                   <tr>
                     <th>#</th>
@@ -1242,7 +1242,7 @@ window.WH_RENDER = (() => {
             </div>
           </div>
           <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table sticky-team-table">
               <thead>
                 <tr>
                   <th>#</th>

@@ -2,7 +2,8 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
     <title>WILLIAM HIEU — Thống Kê Bóng Đá, Lịch Thi Đấu &amp; BXH Trực Tuyến</title>
     <meta
       name="description"
@@ -175,6 +176,30 @@
         </div>
       </div>
     </footer>
+
+    <!-- Mobile Fixed Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
+      <button id="mnav-matches" class="mnav-btn active" onclick="window.WH_APP.switchView('matches')">
+        <span class="mnav-icon">⚽</span>
+        <span class="mnav-label">Lịch &amp; Kèo</span>
+      </button>
+      <button id="mnav-ai" class="mnav-btn" onclick="window.WH_APP.switchView('ai')">
+        <span class="mnav-icon">🤖</span>
+        <span class="mnav-label">AI Dự Đoán</span>
+      </button>
+      <button id="mnav-standings" class="mnav-btn" onclick="window.WH_APP.switchView('standings')">
+        <span class="mnav-icon">📊</span>
+        <span class="mnav-label">BXH</span>
+      </button>
+      <button id="mnav-analytics" class="mnav-btn" onclick="window.WH_APP.switchView('analytics')">
+        <span class="mnav-icon">📈</span>
+        <span class="mnav-label">Thống Kê</span>
+      </button>
+      <button id="mnav-overview" class="mnav-btn" onclick="window.WH_APP.switchView('overview')">
+        <span class="mnav-icon">🌍</span>
+        <span class="mnav-label">Đa Giải</span>
+      </button>
+    </nav>
 
     <!-- Application Scripts -->
     <script src="js/config.js"></script>

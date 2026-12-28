@@ -211,6 +211,8 @@ window.WH_APP = (() => {
     ["matches", "ai", "standings", "analytics", "overview"].forEach((v) => {
       const btn = el(`nav-${v}`);
       if (btn) btn.classList.toggle("active", state.view === v);
+      const mbtn = el(`mnav-${v}`);
+      if (mbtn) mbtn.classList.toggle("active", state.view === v);
     });
   }
 
@@ -451,6 +453,9 @@ window.WH_APP = (() => {
   // =========================================================================
   function switchView(view) {
     state.view = view;
+    if (window.innerWidth <= 680) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     renderCurrentView(false);
   }
 
