@@ -1,0 +1,45 @@
+name: Zalo Bot Daily Match Schedule (07:00 VN)
+
+on:
+  workflow_dispatch:
+    inputs:
+      day_mode:
+        description: "Chế độ lịch gửi (auto / today / tomorrow / both)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - today
+          - tomorrow
+          - both
+      preview_only:
+        description: "Chỉ xem trước (không gửi thật)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  send-zalo-schedule:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Zalo Bot Notifier
+        env:
+          ZALO_BOT_TOKEN: ${{ secrets.ZALO_BOT_TOKEN }}
+          ZALO_CHAT_ID: ${{ secrets.ZALO_CHAT_ID }}
+          ZALO_TARGET_DAY: ${{ inputs.day_mode || vars.ZALO_TARGET_DAY || 'auto' }}
+          ZALO_API_MODE: ${{ vars.ZALO_API_MODE || 'bot' }}
+        run: |
+          if [ "${{ inputs.preview_only }}" = "true" ]; then
+            node scripts/zalo-notify-cli.mjs --preview --day "$ZALO_TARGET_DAY"
+          else
+            node scripts/zalo-notify-cli.mjs --day "$ZALO_TARGET_DAY"
+          fi

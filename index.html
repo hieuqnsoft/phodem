@@ -64,6 +64,19 @@
             <span id="season-badge">Mùa 2026/27</span>
           </span>
           <button
+            id="btn-zalo-bot"
+            type="button"
+            class="btn-secondary btn-zalo-trigger"
+            onclick="window.WH_APP.openZaloModal()"
+            title="Cấu hình & gửi thông báo lịch thi đấu tự động lúc 07:00 sáng qua Bot Zalo"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span class="zalo-trigger-label">Bot Zalo</span>
+          </button>
+          <button
             id="btn-refresh"
             type="button"
             class="btn-primary"
@@ -203,6 +216,105 @@
         <div id="modal-scoreboard" class="modal-scoreboard"></div>
         <div id="modal-tabs" class="modal-tabs no-scrollbar" role="tablist" aria-label="Danh mục Match Center"></div>
         <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Zalo Bot Daily Notification Modal (07:00 AM VN Auto Digest) -->
+    <div id="zalo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="zalo-modal-title">
+      <div class="modal-panel" style="max-width:640px">
+        <div class="modal-header">
+          <div class="modal-header-text">
+            <div id="zalo-modal-title" class="modal-league-title">Thông Báo Lịch Thi Đấu Tự Động — Bot Zalo (07:00 Sáng)</div>
+            <div class="modal-league-sub">Tích hợp chuẩn Zalo Bot API (bot-api.zaloplatforms.com) · Tự động bắn tin mỗi sáng 07:00 giờ Việt Nam</div>
+          </div>
+          <button id="zalo-modal-close-btn" type="button" class="modal-close" aria-label="Đóng cài đặt Bot Zalo" onclick="window.WH_APP.closeZaloModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body zalo-modal-body">
+          <div id="zalo-server-status" class="alert-banner info">
+            <span>Đang kiểm tra trạng thái Cron 07:00 sáng trên server...</span>
+          </div>
+
+          <div class="zalo-form-grid">
+            <div class="ai-field">
+              <label for="zalo-bot-token">Zalo Bot Token</label>
+              <input
+                id="zalo-bot-token"
+                type="password"
+                class="zalo-input"
+                autocomplete="off"
+                placeholder="VD: 123456789:abcXYZ... (để trống nếu đã cấu hình trên Vercel)"
+                oninput="window.WH_APP.saveZaloDraft()"
+              />
+            </div>
+
+            <div class="ai-field">
+              <label for="zalo-chat-id">Chat ID / Nhóm nhận tin</label>
+              <input
+                id="zalo-chat-id"
+                type="text"
+                class="zalo-input"
+                autocomplete="off"
+                placeholder="VD: abc.xyz hoặc nhiều ID cách nhau dấu phẩy"
+                oninput="window.WH_APP.saveZaloDraft()"
+              />
+            </div>
+
+            <div class="ai-field">
+              <label for="zalo-day-mode">Lịch thi đấu sẽ gửi lúc 07:00 sáng</label>
+              <select id="zalo-day-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft(); window.WH_APP.previewZaloDigest()">
+                <option value="auto">Tự động thông minh (Hôm nay; nếu trống tự lấy Ngày mai)</option>
+                <option value="today">Lịch thi đấu Hôm nay (giờ VN)</option>
+                <option value="tomorrow">Lịch thi đấu Ngày mai (giờ VN)</option>
+                <option value="both">Gửi cả Hôm nay &amp; Ngày mai</option>
+              </select>
+            </div>
+
+            <div class="ai-field">
+              <label for="zalo-api-mode">Chuẩn API Zalo</label>
+              <select id="zalo-api-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft()">
+                <option value="bot">Zalo Bot Platform (bot-api.zaloplatforms.com)</option>
+                <option value="oa">Zalo Official Account v3 (openapi.zalo.me)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="zalo-actions-row">
+            <button id="btn-zalo-test" type="button" class="btn-secondary" onclick="window.WH_APP.testZaloBot()">
+              Kiểm tra Bot
+            </button>
+            <button id="btn-zalo-preview" type="button" class="btn-secondary" onclick="window.WH_APP.previewZaloDigest()">
+              Xem trước tin nhắn
+            </button>
+            <button id="btn-zalo-send" type="button" class="btn-primary" onclick="window.WH_APP.sendZaloNow()">
+              Gửi thử ngay
+            </button>
+          </div>
+
+          <div id="zalo-feedback" class="hidden"></div>
+
+          <div class="zalo-preview-card">
+            <div class="zalo-preview-head">
+              <strong>Nội dung tin nhắn dự kiến gửi qua Zalo</strong>
+              <span id="zalo-preview-meta" class="mono" style="font-size:0.74rem;color:var(--ink-muted)">—</span>
+            </div>
+            <pre id="zalo-preview-text" class="zalo-preview-pre">Bấm "Xem trước tin nhắn" để tải lịch thi đấu mới nhất...</pre>
+          </div>
+
+          <div class="zalo-guide-box">
+            <div class="zalo-guide-title">Kích hoạt chạy tự động mỗi ngày lúc 07:00 sáng (Vercel Cron)</div>
+            <ol class="zalo-guide-list">
+              <li>Mở dự án trên <strong>Vercel → Settings → Environment Variables</strong>.</li>
+              <li>Thêm 3 biến: <code>ZALO_BOT_TOKEN</code>, <code>ZALO_CHAT_ID</code> và <code>ZALO_TARGET_DAY</code> (<code>auto</code>, <code>today</code>, <code>tomorrow</code> hoặc <code>both</code>).</li>
+              <li>Redeploy 1 lần — Vercel Cron (<code>0 0 * * *</code> UTC = <strong>07:00 sáng giờ VN</strong>) sẽ tự động gọi <code>/api/zalo-notify</code> mỗi sáng kể cả khi bạn đóng trình duyệt.</li>
+            </ol>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -6,8 +6,10 @@ import http.cookiejar
 import http.server
 import io
 import json
+import os
 import re
 import socketserver
+import subprocess
 import sys
 import time
 import urllib.error
@@ -205,8 +207,60 @@ class SoccerDataProxyHandler(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             self._send_json(502, {"error": str(e)})
 
+    def _handle_zalo_notify(self, method, query_str, raw_body=b""):
+        params = {k: v[0] for k, v in urllib.parse.parse_qs(query_str).items()}
+        body_obj = {}
+        if raw_body:
+            try:
+                body_obj = json.loads(raw_body.decode("utf-8", errors="ignore"))
+            except Exception:
+                body_obj = {}
+
+        runner = r"""
+import handler from './api/zalo-notify.js';
+const payloadIn = JSON.parse(process.env.__ZALO_REQ || '{}');
+let statusCode = 200;
+let out = null;
+const res = {
+  setHeader() {},
+  status(c) { statusCode = c; return this; },
+  json(d) { out = d; return this; },
+};
+await handler({ method: payloadIn.method, query: payloadIn.query || {}, body: payloadIn.body || {}, headers: {} }, res);
+process.stdout.write(JSON.stringify({ statusCode, out }));
+"""
+        env = dict(os.environ)
+        env["__ZALO_REQ"] = json.dumps({"method": method, "query": params, "body": body_obj})
+        try:
+            proc = subprocess.run(
+                ["node", "--input-type=module", "-e", runner],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                env=env,
+            )
+            if proc.returncode != 0 or not proc.stdout.strip():
+                self._send_json(500, {"ok": False, "error": proc.stderr.strip() or "Zalo handler error"})
+                return
+            res_obj = json.loads(proc.stdout.strip())
+            self._send_json(int(res_obj.get("statusCode", 200)), res_obj.get("out") or {})
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+
+    def do_POST(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/api/zalo-notify":
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            raw_body = self.rfile.read(length) if length > 0 else b""
+            self._handle_zalo_notify("POST", parsed.query, raw_body)
+            return
+        self._send_json(404, {"error": "Not found"})
+
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/api/zalo-notify":
+            self._handle_zalo_notify("GET", parsed.query)
+            return
         if parsed.path == "/api/match-history":
             self._handle_match_history(parsed.query)
             return

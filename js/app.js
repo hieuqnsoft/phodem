@@ -764,6 +764,182 @@ window.WH_APP = (() => {
     state.activeMatch = null;
   }
 
+  // =========================================================================
+  // ZALO BOT DAILY NOTIFICATION MODAL (07:00 AM VN AUTO CRON + TEST)
+  // =========================================================================
+  const ZALO_STORAGE_KEY = "wh_zalo_bot_cfg_v1";
+
+  function loadZaloDraft() {
+    try {
+      const raw = localStorage.getItem(ZALO_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveZaloDraft() {
+    const cfg = {
+      botToken: el("zalo-bot-token")?.value?.trim() || "",
+      chatId: el("zalo-chat-id")?.value?.trim() || "",
+      dayMode: el("zalo-day-mode")?.value || "auto",
+      apiMode: el("zalo-api-mode")?.value || "bot",
+    };
+    try {
+      localStorage.setItem(ZALO_STORAGE_KEY, JSON.stringify(cfg));
+    } catch (_) {}
+    return cfg;
+  }
+
+  function showZaloFeedback(type, msg) {
+    const box = el("zalo-feedback");
+    if (!box) return;
+    if (!msg) {
+      box.className = "hidden";
+      box.innerHTML = "";
+      return;
+    }
+    box.className = `alert-banner ${type}`;
+    box.innerHTML = `<span>${R.esc(msg)}</span>`;
+  }
+
+  async function refreshZaloServerStatus() {
+    const statusBox = el("zalo-server-status");
+    if (!statusBox) return;
+    try {
+      const resp = await fetch("/api/zalo-notify?status=1");
+      const data = await resp.json();
+      if (data?.configured) {
+        statusBox.className = "alert-banner info";
+        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 07:00 sáng (VN) đã sẵn sàng:</strong> Đã cấu hình <code>ZALO_BOT_TOKEN</code> &amp; <code>ZALO_CHAT_ID</code> trên server (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
+      } else {
+        statusBox.className = "alert-banner warning";
+        statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 07:00 sáng (VN) đã tạo trên Vercel Cron.</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
+      }
+    } catch (_) {
+      statusBox.className = "alert-banner warning";
+      statusBox.innerHTML = `${R.icon("info", 16)}<span>Không thể kiểm tra trạng thái server — đảm bảo ứng dụng đang chạy qua Vercel hoặc <code>dev_server.py</code>.</span>`;
+    }
+  }
+
+  async function openZaloModal() {
+    state.lastFocusedEl = document.activeElement;
+    const modal = el("zalo-modal");
+    if (!modal) return;
+
+    const draft = loadZaloDraft();
+    if (el("zalo-bot-token")) el("zalo-bot-token").value = draft.botToken || "";
+    if (el("zalo-chat-id")) el("zalo-chat-id").value = draft.chatId || "";
+    if (el("zalo-day-mode")) el("zalo-day-mode").value = draft.dayMode || "auto";
+    if (el("zalo-api-mode")) el("zalo-api-mode").value = draft.apiMode || "bot";
+
+    showZaloFeedback("", "");
+    modal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+
+    const closeBtn = el("zalo-modal-close-btn");
+    if (closeBtn) closeBtn.focus();
+
+    refreshZaloServerStatus();
+    previewZaloDigest();
+  }
+
+  function closeZaloModal() {
+    const modal = el("zalo-modal");
+    if (modal && !modal.classList.contains("hidden")) {
+      modal.classList.add("hidden");
+      document.body.style.overflow = "";
+      if (state.lastFocusedEl && typeof state.lastFocusedEl.focus === "function") {
+        state.lastFocusedEl.focus();
+      }
+      state.lastFocusedEl = null;
+    }
+  }
+
+  async function previewZaloDigest() {
+    const pre = el("zalo-preview-text");
+    const meta = el("zalo-preview-meta");
+    const dayMode = el("zalo-day-mode")?.value || "auto";
+    if (pre) pre.textContent = "Đang tổng hợp lịch thi đấu trực tiếp từ SoccerData (ESPN)...";
+    try {
+      const resp = await fetch(`/api/zalo-notify?preview=1&day=${encodeURIComponent(dayMode)}`);
+      const data = await resp.json();
+      if (!data?.ok) throw new Error(data?.error || "Không thể tạo bản xem trước");
+      if (pre) pre.textContent = data.fullText || "";
+      if (meta) {
+        meta.textContent = `${data.totalMatches} trận · ${data.fullText.length} ký tự (${data.chunks?.length || 1} tin)`;
+      }
+    } catch (err) {
+      if (pre) pre.textContent = `Lỗi tải xem trước: ${err.message}`;
+    }
+  }
+
+  async function testZaloBot() {
+    const cfg = saveZaloDraft();
+    const btn = el("btn-zalo-test");
+    if (btn) btn.disabled = true;
+    showZaloFeedback("info", "Đang xác thực Bot Token với Zalo Bot API...");
+    try {
+      const resp = await fetch("/api/zalo-notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "test_bot",
+          botToken: cfg.botToken,
+          apiMode: cfg.apiMode,
+        }),
+      });
+      const data = await resp.json();
+      if (!data?.ok) {
+        showZaloFeedback("error", `Xác thực thất bại: ${data?.error || "Token không hợp lệ"}`);
+      } else if (data.bot) {
+        showZaloFeedback(
+          "info",
+          `Kết nối Bot thành công: ${data.bot.display_name || data.bot.name || "Zalo Bot"} (ID: ${data.bot.id || "OK"})`
+        );
+      } else {
+        showZaloFeedback("info", data.note || "Kết nối Zalo API thành công!");
+      }
+    } catch (err) {
+      showZaloFeedback("error", `Lỗi kết nối: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function sendZaloNow() {
+    const cfg = saveZaloDraft();
+    const btn = el("btn-zalo-send");
+    if (btn) btn.disabled = true;
+    showZaloFeedback("info", "Đang gửi thông báo lịch thi đấu tới Bot Zalo...");
+    try {
+      const resp = await fetch("/api/zalo-notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_now",
+          botToken: cfg.botToken,
+          chatId: cfg.chatId,
+          dayMode: cfg.dayMode,
+          apiMode: cfg.apiMode,
+        }),
+      });
+      const data = await resp.json();
+      if (!data?.ok) {
+        showZaloFeedback("error", `Gửi thất bại: ${data?.error || "Kiểm tra lại Bot Token & Chat ID"}`);
+      } else {
+        showZaloFeedback(
+          "info",
+          `Đã gửi thành công ${data.totalMatches} trận (${data.chunksSent} tin nhắn) tới Zalo!`
+        );
+      }
+    } catch (err) {
+      showZaloFeedback("error", `Lỗi gửi tin: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function init() {
     const seasonEl = el("season-badge");
     if (seasonEl) seasonEl.textContent = `Mùa ${getSeasonLabel()}`;
@@ -774,8 +950,17 @@ window.WH_APP = (() => {
         if (e.target === modal) closeMatchModal();
       });
     }
+    const zaloModal = el("zalo-modal");
+    if (zaloModal) {
+      zaloModal.addEventListener("click", (e) => {
+        if (e.target === zaloModal) closeZaloModal();
+      });
+    }
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeMatchModal();
+      if (e.key === "Escape") {
+        closeMatchModal();
+        closeZaloModal();
+      }
     });
 
     renderCurrentView(false);
@@ -801,6 +986,12 @@ window.WH_APP = (() => {
     openMatchModal,
     switchModalTab,
     closeMatchModal,
+    openZaloModal,
+    closeZaloModal,
+    saveZaloDraft,
+    previewZaloDigest,
+    testZaloBot,
+    sendZaloNow,
   };
 })();
 
