@@ -368,9 +368,7 @@ window.WH_RENDER = (() => {
               return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${glyph}<span>${esc(e.player || "Cầu thủ")}</span><span class="mono">${esc(e.minute)}</span>${tag}</span>`;
             })
             .join("")}</div>`
-        : match.venue
-          ? `<div class="inline-events"><span class="venue-meta">${icon("pin", 13)} ${esc(match.venue)}</span></div>`
-          : `<div class="inline-events"></div>`;
+        : "";
 
     const aiFavHomeAh = pred && pred.ahPick.startsWith(pred.homeName);
     const aiFavOver = pred && pred.ouPick.startsWith("Tài");
@@ -382,11 +380,6 @@ window.WH_RENDER = (() => {
             ${statusHtml}
             ${isMu ? `<span class="badge-mu">${icon("shield", 11)} MAN UTD</span>` : ""}
             ${aiQuickHtml}
-          </div>
-          <div class="sb-top-right">
-            <span class="odds-source-chip ${o.isLiveBookmaker ? "live-bookie" : ""}" title="Nguồn tỷ lệ kèo">
-              ${o.isLiveBookmaker ? `${icon("check", 11)} ${esc(o.provider)}` : "AI Odds"}
-            </span>
           </div>
         </div>
 
@@ -468,14 +461,15 @@ window.WH_RENDER = (() => {
           </div>
         </div>
 
-        <div class="sb-footer-bar">
+        <div class="sb-footer-bar ${evs.length === 0 ? "compact" : ""}">
           ${inlineEventsHtml}
           <div class="sb-actions">
-            <button type="button" class="btn-detail accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
+            <button type="button" class="action-link accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
               ${icon("sparkles", 13)}
               <span>Dự đoán AI</span>
             </button>
-            <button type="button" class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+            <span class="action-sep" aria-hidden="true">·</span>
+            <button type="button" class="action-link" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
               ${icon("chart", 13)}
               <span>Chi tiết</span>
             </button>
@@ -511,9 +505,7 @@ window.WH_RENDER = (() => {
               return `<span class="ev-chip ${e.type === "red_card" ? "red" : ""}">${glyph}<span>${esc(e.player || "Cầu thủ")}</span><span class="mono">${esc(e.minute)}</span>${tag}</span>`;
             })
             .join("")}</div>`
-        : match.venue
-          ? `<div class="inline-events"><span class="venue-meta">${icon("pin", 13)} ${esc(match.venue)}</span></div>`
-          : `<div class="inline-events"></div>`;
+        : "";
 
     return `
       <article class="match-row ${isMu ? "is-mu" : ""}" data-match-id="${esc(match.id)}">
@@ -551,14 +543,15 @@ window.WH_RENDER = (() => {
           </div>
         </div>
 
-        <div class="match-footer">
+        <div class="match-footer ${evs.length === 0 ? "compact" : ""}">
           ${inlineEventsHtml}
           <div class="sb-actions">
-            <button type="button" class="btn-detail accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
+            <button type="button" class="action-link accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
               ${icon("chart", 13)}
-              <span>Thống kê &amp; Đội hình</span>
+              <span>Chi tiết</span>
             </button>
-            <button type="button" class="btn-detail" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')">
+            <span class="action-sep" aria-hidden="true">·</span>
+            <button type="button" class="action-link" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'odds')">
               ${icon("odds", 13)}
               <span>Kèo</span>
             </button>
