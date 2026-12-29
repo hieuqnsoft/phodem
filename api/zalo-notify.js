@@ -18,19 +18,44 @@
  *   CRON_SECRET      - Optional Vercel Cron bearer secret
  */
 
-const PRIORITY_LEAGUES = [
-  { key: "ENG-Premier League", name: "Ngoại Hạng Anh", espn: "eng.1", priority: 1, featured: true },
-  { key: "INT-Champions League", name: "Cúp C1 Châu Âu", espn: "uefa.champions", priority: 2, featured: true },
-  { key: "ESP-La Liga", name: "La Liga (Tây Ban Nha)", espn: "esp.1", priority: 3, featured: true },
-  { key: "ITA-Serie A", name: "Serie A (Ý)", espn: "ita.1", priority: 4, featured: true },
-  { key: "VNM-V.League 1", name: "Việt Nam (AFF / AFC)", espn: "aff.championship", priority: 5, featured: true },
-  { key: "GER-Bundesliga", name: "Bundesliga (Đức)", espn: "ger.1", priority: 6, featured: false },
-  { key: "FRA-Ligue 1", name: "Ligue 1 (Pháp)", espn: "fra.1", priority: 7, featured: false },
-  { key: "INT-Europa League", name: "Cúp C2 (Europa League)", espn: "uefa.europa", priority: 8, featured: false },
-  { key: "INT-Conference League", name: "Cúp C3 (Conference)", espn: "uefa.europa.conf", priority: 9, featured: false },
-  { key: "AFC-Champions League Two", name: "AFC C2 (CLB Việt Nam)", espn: "afc.cup", priority: 10, featured: false },
-  { key: "ENG-FA Cup", name: "FA Cup (Anh)", espn: "eng.fa", priority: 11, featured: false },
+const NOTIFY_LEAGUES = [
+  { key: "ENG-Premier League", name: "Ngoại Hạng Anh", espn: "eng.1", priority: 1, fullLeague: true },
+  { key: "INT-Champions League", name: "Cúp C1 Châu Âu", espn: "uefa.champions", priority: 2, fullLeague: false },
+  { key: "ESP-La Liga", name: "La Liga (Tây Ban Nha)", espn: "esp.1", priority: 3, fullLeague: false },
+  { key: "ITA-Serie A", name: "Serie A (Ý)", espn: "ita.1", priority: 4, fullLeague: false },
+  { key: "ESP-Copa del Rey", name: "Cúp Nhà Vua (Copa del Rey)", espn: "esp.copa_del_rey", priority: 5, fullLeague: false },
+  { key: "ESP-Supercopa", name: "Siêu Cúp Tây Ban Nha", espn: "esp.super_cup", priority: 6, fullLeague: false },
+  { key: "ITA-Coppa Italia", name: "Cúp Quốc Gia Ý (Coppa Italia)", espn: "ita.coppa_italia", priority: 7, fullLeague: false },
+  { key: "ITA-Supercoppa", name: "Siêu Cúp Ý", espn: "ita.super_cup", priority: 8, fullLeague: false },
+  { key: "INT-Europa League", name: "Cúp C2 (Europa League)", espn: "uefa.europa", priority: 9, fullLeague: false },
+  { key: "INT-Conference League", name: "Cúp C3 (Conference League)", espn: "uefa.europa.conf", priority: 10, fullLeague: false },
 ];
+
+const TRACKED_CLUB_PATTERNS = [
+  /\b(fc\s+)?barcelona\b/,                     // Barca
+  /\breal\s+madrid\b/,                         // Real Madrid (excludes Real Sociedad/Betis/Villarreal)
+  /\bcomo(\s+1907)?\b/,                        // Como
+  /\b(ss\s+)?lazio\b/,                         // Lazio
+  /\b(fc\s+)?internazionale(\s+milano)?\b/,    // Inter Milan (ESPN displayName)
+  /\binter\s+milan\b/,                         // Inter Milan (alt)
+  /^inter$/,                                   // Exact "Inter" (excludes Inter Miami)
+  /\bac\s+milan\b/,                            // AC Milan
+  /^milan$/,                                   // Exact "Milan"
+];
+
+function isTrackedClub(name) {
+  const norm = String(name || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  return TRACKED_CLUB_PATTERNS.some((re) => re.test(norm));
+}
+
+function shouldIncludeMatch(league, rawHome, rawAway) {
+  if (league.fullLeague) return true;
+  return isTrackedClub(rawHome) || isTrackedClub(rawAway);
+}
 
 const SHORT_NAMES = {
   "Manchester United": "Man Utd",
@@ -53,6 +78,11 @@ const SHORT_NAMES = {
   "Real Sociedad": "Sociedad",
   "Internazionale": "Inter Milan",
   "AC Milan": "AC Milan",
+  "Barcelona": "Barca",
+  "FC Barcelona": "Barca",
+  "Como": "Como",
+  "Como 1907": "Como",
+  "Lazio": "Lazio",
   "Paris Saint-Germain": "PSG",
   "Bayern Munich": "Bayern",
   "Borussia Dortmund": "Dortmund",
@@ -295,6 +325,9 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
         const home = comps.find((c) => c.homeAway === "home") || comps[0];
         const away = comps.find((c) => c.homeAway === "away") || comps[1];
         if (!home || !away) return null;
+        const rawHome = home.team?.displayName || home.team?.name || "";
+        const rawAway = away.team?.displayName || away.team?.name || "";
+        if (!shouldIncludeMatch(league, rawHome, rawAway)) return null;
         const dateIso = ev.date || comp?.date || "";
         const st = (comp?.status || ev.status || {})?.type || {};
         const isFinished = st.state === "post" || st.completed === true;
@@ -306,8 +339,8 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
           leaguePriority: league.priority,
           dateIso,
           timestamp: new Date(dateIso).getTime(),
-          home: shortClub(home.team?.displayName || home.team?.name || ""),
-          away: shortClub(away.team?.displayName || away.team?.name || ""),
+          home: shortClub(rawHome),
+          away: shortClub(rawAway),
           homeScore: home.score,
           awayScore: away.score,
           isFinished,
@@ -327,7 +360,7 @@ async function fetchMatchesForVnDate(dateStr) {
   const prevYmd = shiftYmd(dateStr, -1);
 
   const results = await Promise.all(
-    PRIORITY_LEAGUES.map(async (league) => {
+    NOTIFY_LEAGUES.map(async (league) => {
       const [prev, curr] = await Promise.all([
         fetchEspnLeagueDay(league, prevYmd),
         fetchEspnLeagueDay(league, currYmd),
@@ -463,7 +496,7 @@ async function buildDailyDigest(dayMode = "auto") {
   }
 
   lines.push("");
-  lines.push("_Nguồn dữ liệu: SoccerData (ESPN) · Tự động gửi lúc 07:00 sáng giờ VN_");
+  lines.push("_Phạm vi: Ngoại Hạng Anh + Barca, Real Madrid, Como, Lazio, Inter Milan, AC Milan · Tự động 07:00 VN_");
 
   const fullText = lines.join("\n");
   const chunks = chunkLinesForZalo(lines, 1850);
