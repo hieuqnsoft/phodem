@@ -99,17 +99,14 @@ function shortClub(name) {
     .trim() || s;
 }
 
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+
 function getVietnamDateParts(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+  const vn = new Date(date.getTime() + VN_OFFSET_MS);
   return {
-    year: Number(parts.find((p) => p.type === "year")?.value || 2026),
-    month: Number(parts.find((p) => p.type === "month")?.value || 1),
-    day: Number(parts.find((p) => p.type === "day")?.value || 1),
+    year: vn.getUTCFullYear(),
+    month: vn.getUTCMonth() + 1,
+    day: vn.getUTCDate(),
   };
 }
 
@@ -130,25 +127,17 @@ function shiftYmd(dateStr, deltaDays) {
 }
 
 function toVietnamDateKey(isoStr) {
-  try {
-    const p = getVietnamDateParts(new Date(isoStr));
-    return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
-  } catch (_) {
-    return String(isoStr || "").slice(0, 10);
-  }
+  const ts = Date.parse(isoStr);
+  if (!Number.isFinite(ts)) return String(isoStr || "").slice(0, 10);
+  const p = getVietnamDateParts(new Date(ts));
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
 function formatVnTime(isoStr) {
-  try {
-    return new Intl.DateTimeFormat("vi-VN", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(new Date(isoStr));
-  } catch (_) {
-    return "--:--";
-  }
+  const ts = Date.parse(isoStr);
+  if (!Number.isFinite(ts)) return "--:--";
+  const vn = new Date(ts + VN_OFFSET_MS);
+  return `${String(vn.getUTCHours()).padStart(2, "0")}:${String(vn.getUTCMinutes()).padStart(2, "0")}`;
 }
 
 function formatVnDateHuman(dateStr) {

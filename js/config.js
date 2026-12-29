@@ -478,33 +478,17 @@ window.WH_CONFIG = (() => {
     );
   }
 
+  const VN_OFFSET_MS = 7 * 3600 * 1000;
+
   function getVietnamParts(date = new Date()) {
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        hour12: false,
-      }).formatToParts(date);
-      const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
-      return {
-        year: get("year"),
-        month: get("month"),
-        day: get("day"),
-        hour: get("hour") % 24,
-      };
-    } catch (_) {
-      const vnMs = date.getTime() + 7 * 3600 * 1000;
-      const d = new Date(vnMs);
-      return {
-        year: d.getUTCFullYear(),
-        month: d.getUTCMonth() + 1,
-        day: d.getUTCDate(),
-        hour: d.getUTCHours(),
-      };
-    }
+    // Vietnam (Asia/Ho_Chi_Minh) is permanently UTC+7 with no daylight saving time.
+    const d = new Date(date.getTime() + VN_OFFSET_MS);
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hour: d.getUTCHours(),
+    };
   }
 
   function getVietnamNow() {

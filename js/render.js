@@ -85,23 +85,13 @@ window.WH_RENDER = (() => {
   }
 
   function formatVnTime(isoStr) {
-    try {
-      const d = new Date(isoStr);
-      const time = new Intl.DateTimeFormat("vi-VN", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }).format(d);
-      const date = new Intl.DateTimeFormat("vi-VN", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        day: "2-digit",
-        month: "2-digit",
-      }).format(d);
-      return { time, date, full: `${date} ${time}` };
-    } catch (_) {
-      return { time: "--:--", date: "--/--", full: "--:--" };
-    }
+    const ts = Date.parse(isoStr);
+    if (!Number.isFinite(ts)) return { time: "--:--", date: "--/--", full: "--:--" };
+    const vn = new Date(ts + 7 * 3600 * 1000);
+    const pad = (n) => String(n).padStart(2, "0");
+    const time = `${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}`;
+    const date = `${pad(vn.getUTCDate())}-${pad(vn.getUTCMonth() + 1)}`;
+    return { time, date, full: `${date} ${time}` };
   }
 
   function teamLogoHtml(logo, name, small = false) {

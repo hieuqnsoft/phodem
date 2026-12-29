@@ -33,7 +33,7 @@ window.SoccerData = (() => {
     const mem = memCache.get(key);
     if (mem && Date.now() - mem.ts < maxAgeMs) return mem.data;
     try {
-      const raw = localStorage.getItem(`sd2_${key}`);
+      const raw = localStorage.getItem(`sd3_${key}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Date.now() - parsed.ts < maxAgeMs) {
@@ -49,7 +49,7 @@ window.SoccerData = (() => {
     const entry = { ts: Date.now(), data };
     memCache.set(key, entry);
     try {
-      localStorage.setItem(`sd2_${key}`, JSON.stringify(entry));
+      localStorage.setItem(`sd3_${key}`, JSON.stringify(entry));
     } catch (_) {}
   }
 
@@ -57,7 +57,9 @@ window.SoccerData = (() => {
     memCache.clear();
     try {
       Object.keys(localStorage).forEach((k) => {
-        if (k.startsWith("sd_") || k.startsWith("sd2_")) localStorage.removeItem(k);
+        if (k.startsWith("sd_") || k.startsWith("sd2_") || k.startsWith("sd3_")) {
+          localStorage.removeItem(k);
+        }
       });
     } catch (_) {}
   }
@@ -311,8 +313,8 @@ window.SoccerData = (() => {
     const path = `apis/site/v2/sports/soccer/${leagueMeta.espn}/scoreboard?dates=${yyyymmdd}`;
     try {
       const data = await fetchJsonWithFallback([
-        `https://site.api.espn.com/${path}`,
         `/api/espn-site/${path}`,
+        `https://site.api.espn.com/${path}`,
       ]);
       SOURCE_HEALTH.espn = "ok";
       const list = (data.events || [])
@@ -1214,21 +1216,13 @@ window.SoccerData = (() => {
   // 6. UNIFIED PUBLIC FACADE (100% probberechts/soccerdata)
   // =========================================================================
   function toVietnamDateKey(isoStr) {
-    try {
-      const d = new Date(isoStr);
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).formatToParts(d);
-      const y = parts.find((p) => p.type === "year")?.value;
-      const m = parts.find((p) => p.type === "month")?.value;
-      const day = parts.find((p) => p.type === "day")?.value;
-      return `${y}-${m}-${day}`;
-    } catch (_) {
-      return String(isoStr || "").slice(0, 10);
-    }
+    const ts = Date.parse(isoStr);
+    if (!Number.isFinite(ts)) return String(isoStr || "").slice(0, 10);
+    const vn = new Date(ts + 7 * 3600 * 1000);
+    const y = vn.getUTCFullYear();
+    const m = String(vn.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(vn.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
   }
 
   function shiftYmdCalendar(dateStr, deltaDays) {
@@ -1242,12 +1236,48 @@ window.SoccerData = (() => {
   }
 
   async function fetchMatchesByDate(dateStr, force = false) {
-    // Vietnam day D (UTC+7) spans [D-1 17:00 UTC .. D 16:59 UTC].
-    // ESPN ?dates=YYYYMMDD uses US Eastern Time (UTC-5/-4), so VN day D overlaps
-    // strictly ESPN prevYmd (D-1) and currYmd (D) regardless of user's browser timezone.
+    const dayCacheKey = `day_matches_${dateStr}`;
+    if (!force) {
+      const cached = getCached(dayCacheKey, 60 * 1000);
+      if (cached) return cached;
+    }
+
+    // 1. Primary path: Single fast server-side ESPN aggregator (/api/matches?date=YYYY-MM-DD)
+    // Eliminates Vietnam ISP blocking/throttling of site.api.espn.com and 28-request browser fan-out.
+    try {
+      const payload = await fetchJsonWithFallback(
+        [`/api/matches?date=${encodeURIComponent(dateStr)}${force ? `&_t=${Date.now()}` : ""}`],
+        10000
+      );
+      if (payload && payload.ok && Array.isArray(payload.leagues)) {
+        SOURCE_HEALTH.espn = "ok";
+        const seen = new Set();
+        const serverMatches = [];
+        payload.leagues.forEach((grp) => {
+          const meta = LEAGUE_MAP[grp.leagueKey];
+          if (!meta) return;
+          (grp.events || []).forEach((ev) => {
+            const norm = normalizeEspnEvent(ev, meta);
+            if (!norm || seen.has(norm.id)) return;
+            seen.add(norm.id);
+            if (toVietnamDateKey(norm.dateIso) === dateStr) {
+              serverMatches.push(norm);
+            }
+          });
+        });
+        serverMatches.sort((a, b) => a.timestamp - b.timestamp || a.leaguePriority - b.leaguePriority);
+        if (payload.failedCalls === 0) {
+          setCached(dayCacheKey, serverMatches);
+        }
+        return serverMatches;
+      }
+    } catch (err) {
+      console.warn("Server /api/matches unavailable, falling back to direct ESPN:", err);
+    }
+
+    // 2. Fallback path: Direct /api/espn-site + site.api.espn.com per-league queries
     const yyyymmdd = shiftYmdCalendar(dateStr, 0);
     const prevYmd = shiftYmdCalendar(dateStr, -1);
-
     const espnLeagues = LEAGUES.filter((l) => l.espn);
 
     const espnResults = await Promise.all(
@@ -1269,6 +1299,9 @@ window.SoccerData = (() => {
 
     const allMatches = espnResults.flat();
     allMatches.sort((a, b) => a.timestamp - b.timestamp || a.leaguePriority - b.leaguePriority);
+    if (allMatches.length > 0) {
+      setCached(dayCacheKey, allMatches);
+    }
     return allMatches;
   }
 
