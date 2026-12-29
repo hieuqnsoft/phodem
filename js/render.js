@@ -626,6 +626,11 @@ window.WH_RENDER = (() => {
       .join("");
   }
 
+  function formatShortDate(dateStr) {
+    const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}` : String(dateStr || "");
+  }
+
   function renderMatchesView({
     matches,
     predictionsMap,
@@ -633,6 +638,7 @@ window.WH_RENDER = (() => {
     dateMode,
     leagueFilter,
     vleagueFallback,
+    fallbackInfo = null,
   }) {
     if (!matches || matches.length === 0) {
       if (
@@ -696,6 +702,13 @@ window.WH_RENDER = (() => {
       `;
     }
 
+    const fallbackBanner = fallbackInfo
+      ? `<div class="alert-banner info">
+           ${icon("info", 16)}
+           <span>Hôm nay (<strong>${esc(formatShortDate(fallbackInfo.fromDate))}</strong>) không có trận đấu — tự động hiển thị lịch thi đấu <strong>Ngày mai (${esc(formatShortDate(fallbackInfo.toDate))})</strong>.</span>
+         </div>`
+      : "";
+
     const live = matches.filter((m) => m.isLive);
     const upcoming = matches.filter((m) => m.isUpcoming);
     const finished = matches.filter((m) => m.isFinished);
@@ -714,13 +727,17 @@ window.WH_RENDER = (() => {
           </div>`
         : "";
 
+    const upcomingHeading = fallbackInfo
+      ? `Lịch Thi Đấu — Ngày mai (${esc(formatShortDate(fallbackInfo.toDate))})`
+      : "Lịch Thi Đấu";
+
     const upcomingBlock =
       upcoming.length > 0
         ? `<div>
             <div class="section-header">
               <div class="section-title-group">
                 <span class="section-dot"></span>
-                <h2 class="section-title">Lịch Thi Đấu</h2>
+                <h2 class="section-title">${upcomingHeading}</h2>
                 <span class="count-badge">${upcoming.length} trận</span>
               </div>
               <span class="section-hint">Chạm ô kèo để xem đủ mốc · Chấm xanh = AI ưu tiên</span>
@@ -743,10 +760,10 @@ window.WH_RENDER = (() => {
           </div>`
         : "";
 
-    if (dateMode === "today" && isMorning) {
-      return liveBlock + finishedBlock + upcomingBlock;
+    if (dateMode === "today" && isMorning && !fallbackInfo) {
+      return fallbackBanner + liveBlock + finishedBlock + upcomingBlock;
     }
-    return liveBlock + upcomingBlock + finishedBlock;
+    return fallbackBanner + liveBlock + upcomingBlock + finishedBlock;
   }
 
   // =========================================================================

@@ -21,6 +21,7 @@ window.WH_APP = (() => {
     view: "matches", // 'matches' | 'ai' | 'standings' | 'analytics' | 'overview'
     dateMode: "today", // 'yesterday' | 'today' | 'tomorrow' | 'custom'
     selectedDate: getVietnamDateString(0),
+    fallbackDate: null, // Set when Today has 0 matches and auto-displays Tomorrow
     leagueFilter: "all", // 'all' | leagueKey
     standingsLeague: "ENG-Premier League",
     analyticsLeague: "ENG-Premier League",
@@ -161,7 +162,11 @@ window.WH_APP = (() => {
         ? otherLeagues.filter((l) => l.matchHistory || l.key === "INT-Europa League")
         : otherLeagues;
 
-    const currentMatches = state.matchesByDate.get(state.selectedDate) || [];
+    const activeMatchesDate =
+      state.view === "matches" && state.dateMode === "today" && state.fallbackDate
+        ? state.fallbackDate
+        : state.selectedDate;
+    const currentMatches = state.matchesByDate.get(activeMatchesDate) || [];
     const countFor = (key) => {
       if (state.view !== "matches") return "";
       const cnt =
@@ -311,6 +316,7 @@ window.WH_APP = (() => {
 
     if (state.view === "matches") {
       const targetDate = state.selectedDate;
+      state.fallbackDate = null;
       let list = state.matchesByDate.get(targetDate);
       if (!list || force) {
         showLoading(
@@ -323,12 +329,28 @@ window.WH_APP = (() => {
         if (mySeq !== renderSeq) return;
       }
 
+      // If viewing Today and Today has 0 matches, automatically display Tomorrow's fixtures if available
+      let displayList = list;
+      if (state.dateMode === "today" && list.length === 0) {
+        const tomorrowDate = shiftDateString(targetDate, 1);
+        let nextList = state.matchesByDate.get(tomorrowDate);
+        if (!nextList || force) {
+          nextList = await SD.fetchMatchesByDate(tomorrowDate, force);
+          state.matchesByDate.set(tomorrowDate, nextList);
+          if (mySeq !== renderSeq) return;
+        }
+        if (nextList && nextList.length > 0) {
+          state.fallbackDate = tomorrowDate;
+          displayList = nextList;
+        }
+      }
+
       if (state.leagueFilter === "VNM-V.League 1" && (!state.vleagueFallback || force)) {
         state.vleagueFallback = await SD.fetchVLeagueRecentAndUpcoming(force);
         if (mySeq !== renderSeq) return;
       }
 
-      const toEnrich = [...list];
+      const toEnrich = [...displayList];
       if (state.leagueFilter === "VNM-V.League 1" && state.vleagueFallback) {
         toEnrich.push(...state.vleagueFallback.upcoming, ...state.vleagueFallback.recent);
       }
@@ -340,11 +362,15 @@ window.WH_APP = (() => {
         }
       });
 
+      const fallbackInfo = state.fallbackDate
+        ? { fromDate: targetDate, toDate: state.fallbackDate }
+        : null;
+
       const paintMatches = () => {
         if (mySeq !== renderSeq) return;
         renderToolbar();
         updateSourceHealthBadges();
-        const filtered = filterMatches(list);
+        const filtered = filterMatches(displayList);
         container.innerHTML = R.renderMatchesView({
           matches: filtered,
           predictionsMap: state.predictionsByMatchId,
@@ -352,6 +378,7 @@ window.WH_APP = (() => {
           dateMode: state.dateMode,
           leagueFilter: state.leagueFilter,
           vleagueFallback: state.vleagueFallback,
+          fallbackInfo,
         });
       };
 
