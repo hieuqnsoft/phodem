@@ -697,8 +697,18 @@ window.WH_RENDER = (() => {
           <div class="state-icon-circle">${icon("calendar", 22)}</div>
           <h3 class="state-title">Không có trận đấu nào trong ngày này</h3>
           <p class="state-desc">
-            Hãy chuyển sang <strong>Ngày mai</strong>, chọn ngày khác trên lịch hoặc mở tab <strong>Dự Đoán AI</strong> để xem lịch sắp tới và giả lập bất kỳ cặp đấu nào.
+            Hãy chuyển sang ngày tiếp theo trên lịch hoặc mở tab <strong>Dự Đoán AI</strong> để xem toàn bộ lịch sắp tới và giả lập bất kỳ cặp đấu nào.
           </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+            <button type="button" class="btn-primary" onclick="window.WH_APP.shiftSelectedDate(1)">
+              <span>Xem ngày tiếp theo</span>
+              ${icon("arrowRight", 14)}
+            </button>
+            <button type="button" class="btn-secondary" onclick="window.WH_APP.switchView('ai')">
+              ${icon("sparkles", 14)}
+              <span>Mở Dự Đoán AI</span>
+            </button>
+          </div>
         </div>
       `;
     }

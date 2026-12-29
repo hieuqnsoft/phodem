@@ -478,30 +478,62 @@ window.WH_CONFIG = (() => {
     );
   }
 
-  function getVietnamNow() {
+  function getVietnamParts(date = new Date()) {
     try {
-      const s = new Date().toLocaleString("en-US", {
+      const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Ho_Chi_Minh",
-      });
-      return new Date(s);
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hour12: false,
+      }).formatToParts(date);
+      const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
+      return {
+        year: get("year"),
+        month: get("month"),
+        day: get("day"),
+        hour: get("hour") % 24,
+      };
     } catch (_) {
-      const d = new Date();
-      return new Date(d.getTime() + (d.getTimezoneOffset() + 420) * 60000);
+      const vnMs = date.getTime() + 7 * 3600 * 1000;
+      const d = new Date(vnMs);
+      return {
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+        hour: d.getUTCHours(),
+      };
     }
   }
 
+  function getVietnamNow() {
+    const p = getVietnamParts(new Date());
+    return new Date(p.year, p.month - 1, p.day, p.hour, 0, 0);
+  }
+
+  function shiftDateString(dateStr, offsetDays = 0) {
+    const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return dateStr;
+    const utc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + offsetDays));
+    const y = utc.getUTCFullYear();
+    const mo = String(utc.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(utc.getUTCDate()).padStart(2, "0");
+    return `${y}-${mo}-${day}`;
+  }
+
   function getVietnamDateString(offsetDays = 0) {
-    const d = getVietnamNow();
-    d.setDate(d.getDate() + offsetDays);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    const p = getVietnamParts(new Date());
+    const utc = new Date(Date.UTC(p.year, p.month - 1, p.day + offsetDays));
+    const y = utc.getUTCFullYear();
+    const mo = String(utc.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(utc.getUTCDate()).padStart(2, "0");
+    return `${y}-${mo}-${day}`;
   }
 
   function isMorningHoursVN() {
-    const h = getVietnamNow().getHours();
-    return h >= 5 && h < 10;
+    const { hour } = getVietnamParts(new Date());
+    return hour >= 5 && hour < 10;
   }
 
   return {
@@ -515,6 +547,7 @@ window.WH_CONFIG = (() => {
     getShortClubName,
     isManUnited,
     getVietnamNow,
+    shiftDateString,
     getVietnamDateString,
     isMorningHoursVN,
   };

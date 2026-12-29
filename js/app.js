@@ -6,6 +6,7 @@ window.WH_APP = (() => {
     LEAGUES,
     LEAGUE_MAP,
     getSeasonLabel,
+    shiftDateString,
     getVietnamDateString,
     isMorningHoursVN,
     isManUnited,
@@ -13,6 +14,8 @@ window.WH_APP = (() => {
   const SD = window.SoccerData;
   const PRED = window.WH_PREDICTOR;
   const R = window.WH_RENDER;
+
+  let renderSeq = 0;
 
   const state = {
     view: "matches", // 'matches' | 'ai' | 'standings' | 'analytics' | 'overview'
@@ -299,6 +302,7 @@ window.WH_APP = (() => {
   }
 
   async function renderCurrentView(force = false) {
+    const mySeq = ++renderSeq;
     renderNavTabs();
     renderToolbar();
 
@@ -306,39 +310,62 @@ window.WH_APP = (() => {
     if (!container) return;
 
     if (state.view === "matches") {
-      let list = state.matchesByDate.get(state.selectedDate);
+      const targetDate = state.selectedDate;
+      let list = state.matchesByDate.get(targetDate);
       if (!list || force) {
         showLoading(
           "Đang đồng bộ lịch thi đấu & dự đoán AI...",
           "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1",
           "matches"
         );
-        list = await SD.fetchMatchesByDate(state.selectedDate, force);
-        state.matchesByDate.set(state.selectedDate, list);
+        list = await SD.fetchMatchesByDate(targetDate, force);
+        state.matchesByDate.set(targetDate, list);
+        if (mySeq !== renderSeq) return;
       }
 
       if (state.leagueFilter === "VNM-V.League 1" && (!state.vleagueFallback || force)) {
         state.vleagueFallback = await SD.fetchVLeagueRecentAndUpcoming(force);
+        if (mySeq !== renderSeq) return;
       }
 
       const toEnrich = [...list];
       if (state.leagueFilter === "VNM-V.League 1" && state.vleagueFallback) {
         toEnrich.push(...state.vleagueFallback.upcoming, ...state.vleagueFallback.recent);
       }
-      await enrichMatchesWithPredictions(toEnrich, false);
 
-      renderToolbar();
-      updateSourceHealthBadges();
-
-      const filtered = filterMatches(list);
-      container.innerHTML = R.renderMatchesView({
-        matches: filtered,
-        predictionsMap: state.predictionsByMatchId,
-        isMorning: isMorningHoursVN(),
-        dateMode: state.dateMode,
-        leagueFilter: state.leagueFilter,
-        vleagueFallback: state.vleagueFallback,
+      // Compute instant baseline predictions from live ESPN odds so matches render immediately
+      toEnrich.forEach((m) => {
+        if (!state.predictionsByMatchId.has(m.id)) {
+          computePredictionForMatch(m);
+        }
       });
+
+      const paintMatches = () => {
+        if (mySeq !== renderSeq) return;
+        renderToolbar();
+        updateSourceHealthBadges();
+        const filtered = filterMatches(list);
+        container.innerHTML = R.renderMatchesView({
+          matches: filtered,
+          predictionsMap: state.predictionsByMatchId,
+          isMorning: isMorningHoursVN(),
+          dateMode: state.dateMode,
+          leagueFilter: state.leagueFilter,
+          vleagueFallback: state.vleagueFallback,
+        });
+      };
+
+      // Paint immediately (~0.8s) without blocking on slow optional Understat/ClubElo endpoints
+      paintMatches();
+
+      // Enrich in background with Standings + MatchHistory xG, then seamlessly refresh
+      if (toEnrich.length > 0) {
+        enrichMatchesWithPredictions(toEnrich, false)
+          .then(() => {
+            paintMatches();
+          })
+          .catch(() => {});
+      }
       return;
     }
 
@@ -349,7 +376,9 @@ window.WH_APP = (() => {
         "ai"
       );
       await ensureLeagueContext([state.simLeague], force);
+      if (mySeq !== renderSeq) return;
       const upcomingPredictions = await loadUpcomingForAiHub(force);
+      if (mySeq !== renderSeq) return;
       updateSourceHealthBadges();
 
       const simStd = state.standingsByLeague.get(state.simLeague);
@@ -402,6 +431,7 @@ window.WH_APP = (() => {
         showLoading(`Đang tải Bảng Xếp Hạng ${meta.name}...`, "Nguồn SoccerData chính thức", "standings");
         data = await SD.fetchStandings(key, force);
         if (data) state.standingsByLeague.set(key, data);
+        if (mySeq !== renderSeq) return;
       }
       updateSourceHealthBadges();
       container.innerHTML = R.renderStandingsView(data, meta, state.searchQuery);
@@ -420,6 +450,7 @@ window.WH_APP = (() => {
         );
         data = await SD.fetchLeagueAnalytics(key, force);
         if (data) state.analyticsByLeague.set(key, data);
+        if (mySeq !== renderSeq) return;
       }
       updateSourceHealthBadges();
 
@@ -436,6 +467,7 @@ window.WH_APP = (() => {
         });
         leaders = await SD.fetchEspnLeaders(meta, force);
         if (leaders) state.leadersByLeague.set(key, leaders);
+        if (mySeq !== renderSeq) return;
       }
 
       container.innerHTML = R.renderAnalyticsView({
@@ -458,6 +490,7 @@ window.WH_APP = (() => {
           "overview"
         );
         state.overviewItems = await SD.fetchMultiLeagueOverview(force);
+        if (mySeq !== renderSeq) return;
       }
       updateSourceHealthBadges();
       container.innerHTML = R.renderOverviewHub(state.overviewItems);
@@ -487,6 +520,16 @@ window.WH_APP = (() => {
     if (!dateStr) return;
     state.dateMode = "custom";
     state.selectedDate = dateStr;
+    renderCurrentView(false);
+  }
+
+  function shiftSelectedDate(deltaDays) {
+    const next = shiftDateString(state.selectedDate, deltaDays);
+    const yest = getVietnamDateString(-1);
+    const tod = getVietnamDateString(0);
+    const tom = getVietnamDateString(1);
+    state.selectedDate = next;
+    state.dateMode = next === yest ? "yesterday" : next === tod ? "today" : next === tom ? "tomorrow" : "custom";
     renderCurrentView(false);
   }
 
@@ -743,6 +786,7 @@ window.WH_APP = (() => {
     switchView,
     setDateMode,
     setCustomDate,
+    shiftSelectedDate,
     selectLeague,
     setSimLeague,
     setSimHome,

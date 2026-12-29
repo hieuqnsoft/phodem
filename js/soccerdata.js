@@ -1231,11 +1231,22 @@ window.SoccerData = (() => {
     }
   }
 
+  function shiftYmdCalendar(dateStr, deltaDays) {
+    const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(dateStr || "").replace(/-/g, "");
+    const utc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays));
+    const y = utc.getUTCFullYear();
+    const mo = String(utc.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(utc.getUTCDate()).padStart(2, "0");
+    return `${y}${mo}${day}`;
+  }
+
   async function fetchMatchesByDate(dateStr, force = false) {
-    const yyyymmdd = dateStr.replace(/-/g, "");
-    const dObj = new Date(`${dateStr}T12:00:00+07:00`);
-    const prevObj = new Date(dObj.getTime() - 24 * 3600 * 1000);
-    const prevYmd = `${prevObj.getFullYear()}${String(prevObj.getMonth() + 1).padStart(2, "0")}${String(prevObj.getDate()).padStart(2, "0")}`;
+    // Vietnam day D (UTC+7) spans [D-1 17:00 UTC .. D 16:59 UTC].
+    // ESPN ?dates=YYYYMMDD uses US Eastern Time (UTC-5/-4), so VN day D overlaps
+    // strictly ESPN prevYmd (D-1) and currYmd (D) regardless of user's browser timezone.
+    const yyyymmdd = shiftYmdCalendar(dateStr, 0);
+    const prevYmd = shiftYmdCalendar(dateStr, -1);
 
     const espnLeagues = LEAGUES.filter((l) => l.espn);
 
