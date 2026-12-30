@@ -804,7 +804,7 @@ window.WH_APP = (() => {
   }
 
   // =========================================================================
-  // ZALO BOT DAILY NOTIFICATION MODAL (07:00 AM VN AUTO CRON + TEST)
+  // ZALO BOT DAILY NOTIFICATION MODAL (06:00 AM VN AUTO CRON + TEST)
   // =========================================================================
   const ZALO_STORAGE_KEY = "wh_zalo_bot_cfg_v1";
 
@@ -850,10 +850,10 @@ window.WH_APP = (() => {
       const data = await resp.json();
       if (data?.configured) {
         statusBox.className = "alert-banner info";
-        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 07:00 sáng (VN) đã sẵn sàng:</strong> Đã cấu hình <code>ZALO_BOT_TOKEN</code> &amp; <code>ZALO_CHAT_ID</code> trên server (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
+        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 06:00 sáng (VN) đã sẵn sàng:</strong> Tự động gửi mỗi sáng khi có lịch hoặc kết quả (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
       } else {
         statusBox.className = "alert-banner warning";
-        statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 07:00 sáng (VN) đã tạo trên Vercel Cron.</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
+        statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 06:00 sáng (VN) đã tạo trên Vercel Cron (chỉ gửi khi có lịch hoặc kết quả).</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
       }
     } catch (_) {
       statusBox.className = "alert-banner warning";
@@ -895,40 +895,6 @@ window.WH_APP = (() => {
     }
   }
 
-  function formatZaloPreviewHtml(rawText) {
-    const esc = (s) =>
-      String(s || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    const applyInline = (line) =>
-      esc(line)
-        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-        .replace(/_(.*?)_/g, "<em>$1</em>")
-        .replace(/\{red\}(.*?)\{\/red\}/g, '<span class="zp-red">$1</span>')
-        .replace(/\{orange\}(.*?)\{\/orange\}/g, '<span class="zp-orange">$1</span>')
-        .replace(/\{green\}(.*?)\{\/green\}/g, '<span class="zp-green">$1</span>')
-        .replace(/\{yellow\}(.*?)\{\/yellow\}/g, '<span class="zp-yellow">$1</span>')
-        .replace(/\{big\}(.*?)\{\/big\}/g, '<span class="zp-big">$1</span>');
-
-    return String(rawText || "")
-      .split("\n")
-      .map((line) => {
-        if (!line.trim()) return '<div class="zp-gap"></div>';
-        if (/^#\s+/.test(line)) {
-          return `<div class="zp-h1">${applyInline(line.replace(/^#+\s+/, ""))}</div>`;
-        }
-        if (/^━+$/.test(line.trim())) {
-          return '<hr class="zp-divider" />';
-        }
-        if (line.startsWith("  ")) {
-          return `<div class="zp-sub">${applyInline(line.trim())}</div>`;
-        }
-        return `<div class="zp-line">${applyInline(line)}</div>`;
-      })
-      .join("");
-  }
-
   async function previewZaloDigest() {
     const pre = el("zalo-preview-text");
     const meta = el("zalo-preview-meta");
@@ -938,7 +904,7 @@ window.WH_APP = (() => {
       const resp = await fetch(`/api/zalo-notify?preview=1&day=${encodeURIComponent(dayMode)}`);
       const data = await resp.json();
       if (!data?.ok) throw new Error(data?.error || "Không thể tạo bản xem trước");
-      if (pre) pre.innerHTML = formatZaloPreviewHtml(data.fullText || "");
+      if (pre) pre.textContent = data.fullText || "";
       if (meta) {
         meta.textContent = `${data.totalMatches} trận · ${data.fullText.length} ký tự (${data.chunks?.length || 1} tin)`;
       }

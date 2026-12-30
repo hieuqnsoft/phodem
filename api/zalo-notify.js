@@ -7,14 +7,15 @@
  *   (Also supports Zalo OA v3 API https://openapi.zalo.me/v3.0/oa/message/cs when apiMode === "oa")
  *
  * Automated Schedule (vercel.json):
- *   "0 0 * * *" UTC === 07:00 AM Asia/Ho_Chi_Minh (UTC+7) every day.
+ *   "0 23 * * *" UTC === 06:00 AM Asia/Ho_Chi_Minh (UTC+7) every day (skips if 0 matches).
  *
  * Environment Variables (set in Vercel Project Settings -> Environment Variables):
  *   ZALO_BOT_TOKEN   - Bot token from Zalo Bot Creator (or OA access token if ZALO_API_MODE=oa)
  *   ZALO_CHAT_ID     - Recipient chat_id / group chat_id (comma-separated for multiple chats)
- *   ZALO_TARGET_DAY  - "auto" (default: today, falls back to tomorrow if today has 0 matches)
+ *   ZALO_TARGET_DAY  - "auto" (default: today; includes tomorrow when today only has finished results or 0 matches)
  *                      | "today" | "tomorrow" | "both"
  *   ZALO_API_MODE    - "bot" (default, bot-api.zaloplatforms.com) | "oa" (openapi.zalo.me v3)
+ *   ZALO_SKIP_EMPTY  - "1" (default: skip cron send if 0 matches) | "0" (force send even if empty)
  *   CRON_SECRET      - Optional Vercel Cron bearer secret
  */
 
@@ -291,7 +292,7 @@ function parseLineSummary(comp) {
   if (!o) return "";
   const cal = calibrateLinesFromOdds(o);
   if (cal) {
-    return `Chấp ${cal.ahLabel}  ·  T/X ${cal.ouLabel}`;
+    return ` [Chấp ${cal.ahLabel} · T/X ${cal.ouLabel}]`;
   }
   const parts = [];
   const rawSpread = o.pointSpread?.home?.close?.line || o.pointSpread?.home?.open?.line || o.details || "";
@@ -301,7 +302,7 @@ function parseLineSummary(comp) {
     const ouClean = String(rawOu).replace(/^[ou]/i, "").trim();
     if (ouClean) parts.push(`T/X ${ouClean}`);
   }
-  return parts.join("  ·  ");
+  return parts.length > 0 ? ` [${parts.join(" · ")}]` : "";
 }
 
 async function fetchEspnLeagueDay(league, yyyymmdd) {
@@ -379,14 +380,12 @@ async function fetchMatchesForVnDate(dateStr) {
     .sort((a, b) => a.leaguePriority - b.leaguePriority || a.timestamp - b.timestamp);
 }
 
-function buildSectionBlocks(label, dateStr, matches) {
-  const blocks = [];
-  const countSuffix = matches.length > 0 ? ` (${matches.length} trận)` : "";
-  blocks.push(`# 📅 ${label} · ${formatVnShortDate(dateStr)}${countSuffix}`);
-
+function buildSectionLines(label, dateStr, matches) {
+  const lines = [];
+  lines.push(`**${label} (${formatVnDateHuman(dateStr)}) — ${matches.length} trận**`);
   if (matches.length === 0) {
-    blocks.push("Không có trận đấu nào.");
-    return blocks;
+    lines.push("- Không có trận đấu nào thuộc các giải theo dõi.");
+    return lines;
   }
 
   const byLeague = new Map();
@@ -399,53 +398,36 @@ function buildSectionBlocks(label, dateStr, matches) {
 
   const sortedLeagues = Array.from(byLeague.values()).sort((a, b) => a.priority - b.priority);
   sortedLeagues.forEach((g) => {
-    const leagueTitle = `🏆 **${g.name.toUpperCase()}** (${g.items.length})`;
-    const finishedRows = [];
-    const upcomingCards = [];
-
+    lines.push("");
+    lines.push(`**${g.name} (${g.items.length})**`);
     g.items.forEach((m) => {
       const t = formatVnTime(m.dateIso);
       const isMu = /man utd|manchester united/i.test(`${m.home} ${m.away}`);
       const muMark = isMu ? " {red}[MU]{/red}" : "";
       if (m.isFinished) {
-        finishedRows.push(`${t}  **${m.home} ${m.homeScore} - ${m.awayScore} ${m.away}**${muMark}  {green}FT{/green}`);
+        lines.push(`- ${t} (FT) **${m.home} ${m.homeScore}-${m.awayScore} ${m.away}**${muMark}`);
       } else if (m.isLive) {
-        const scoreLine = `{red}LIVE{/red}  **${m.home} ${m.homeScore ?? 0} - ${m.awayScore ?? 0} ${m.away}**${muMark}`;
-        upcomingCards.push(m.oddsText ? `${scoreLine}\n  ${m.oddsText}` : scoreLine);
+        lines.push(`- {red}LIVE{/red} **${m.home} ${m.homeScore ?? 0}-${m.awayScore ?? 0} ${m.away}**${muMark}`);
       } else {
-        const matchLine = `{orange}${t}{/orange}  **${m.home} vs ${m.away}**${muMark}`;
-        upcomingCards.push(m.oddsText ? `${matchLine}\n  ${m.oddsText}` : matchLine);
+        lines.push(`- ${t} | **${m.home} vs ${m.away}**${muMark}${m.oddsText}`);
       }
     });
-
-    if (finishedRows.length > 0 && upcomingCards.length === 0) {
-      // Compact results block directly under the league title
-      blocks.push(`${leagueTitle}\n${finishedRows.join("\n")}`);
-    } else if (finishedRows.length > 0) {
-      blocks.push(`${leagueTitle}\n${finishedRows.join("\n")}`);
-      upcomingCards.forEach((card) => blocks.push(card));
-    } else {
-      blocks.push(leagueTitle);
-      upcomingCards.forEach((card) => blocks.push(card));
-    }
   });
 
-  return blocks;
+  return lines;
 }
 
 /**
- * Split long message into chunks <= 1850 chars at atomic block boundaries
- * (Zalo Bot limit is 2000 chars per sendMessage)
+ * Split long message into chunks <= 1850 chars (Zalo Bot limit is 2000 chars per sendMessage)
  */
-function chunkBlocksForZalo(blocks, maxLen = 1850) {
+function chunkLinesForZalo(lines, maxLen = 1850) {
   const chunks = [];
   let cur = "";
-  for (const block of blocks) {
-    if (!block) continue;
-    const candidate = cur ? `${cur}\n\n${block}` : block;
+  for (const line of lines) {
+    const candidate = cur ? `${cur}\n${line}` : line;
     if (candidate.length > maxLen && cur) {
       chunks.push(cur);
-      cur = block;
+      cur = line;
     } else {
       cur = candidate;
     }
@@ -472,54 +454,58 @@ async function buildDailyDigest(dayMode = "auto") {
     ]);
   }
 
-  const blocks = [];
+  const lines = [];
   let resolvedDay = dayMode;
   let totalMatches = 0;
 
   if (dayMode === "today") {
-    blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
+    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
     totalMatches = todayMatches.length;
   } else if (dayMode === "tomorrow") {
-    blocks.push(...buildSectionBlocks("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
     totalMatches = tomorrowMatches.length;
   } else if (dayMode === "both") {
-    blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
-    blocks.push("━━━━━━━━━━━━━━━");
-    blocks.push(...buildSectionBlocks("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+    lines.push("");
+    lines.push("---");
+    lines.push("");
+    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
     totalMatches = todayMatches.length + tomorrowMatches.length;
   } else {
     // Smart "auto" mode:
-    // - If Today still has upcoming/live matches -> send Today.
-    // - If Today only has finished early-morning results and Tomorrow has matches -> send Today's results + Tomorrow's schedule.
-    // - If Today is empty and Tomorrow has matches -> send Tomorrow.
+    // - If Today still has upcoming/live matches -> send Today (and note tomorrow if any).
+    // - If Today only has finished results and Tomorrow has upcoming matches -> send Today's results + Tomorrow's schedule.
+    // - If Today has 0 matches and Tomorrow has matches -> send Tomorrow.
     const todayUpcomingCount = todayMatches.filter((m) => !m.isFinished).length;
     if (todayUpcomingCount > 0) {
       resolvedDay = "today";
-      blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
+      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
       totalMatches = todayMatches.length;
     } else if (todayMatches.length > 0 && tomorrowMatches.length > 0) {
       resolvedDay = "both";
-      blocks.push(...buildSectionBlocks("KẾT QUẢ HÔM NAY", todayStr, todayMatches));
-      blocks.push("━━━━━━━━━━━━━━━");
-      blocks.push(...buildSectionBlocks("LỊCH NGÀY MAI", tomorrowStr, tomorrowMatches));
+      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+      lines.push("");
+      lines.push("---");
+      lines.push("");
+      lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
       totalMatches = todayMatches.length + tomorrowMatches.length;
     } else if (tomorrowMatches.length > 0) {
       resolvedDay = "tomorrow";
-      blocks.push(...buildSectionBlocks("LỊCH NGÀY MAI", tomorrowStr, tomorrowMatches));
+      lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
       totalMatches = tomorrowMatches.length;
     } else if (todayMatches.length > 0) {
       resolvedDay = "today";
-      blocks.push(...buildSectionBlocks("KẾT QUẢ HÔM NAY", todayStr, todayMatches));
+      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
       totalMatches = todayMatches.length;
     } else {
       resolvedDay = "empty";
-      blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, []));
+      lines.push(...buildSectionLines("HÔM NAY", todayStr, []));
       totalMatches = 0;
     }
   }
 
-  const fullText = blocks.join("\n\n");
-  const chunks = chunkBlocksForZalo(blocks, 1850);
+  const fullText = lines.join("\n");
+  const chunks = chunkLinesForZalo(lines, 1850);
 
   return {
     dayMode,
@@ -614,8 +600,9 @@ export default async function handler(req, res) {
   if (method === "GET" && String(req.query.status || "") === "1") {
     return res.status(200).json({
       ok: true,
-      cronScheduleUtc: "0 0 * * *",
-      cronScheduleVn: "07:00 hàng ngày (Asia/Ho_Chi_Minh)",
+      cronScheduleUtc: "0 23 * * *",
+      cronScheduleVn: "06:00 hàng ngày (Asia/Ho_Chi_Minh)",
+      skipWhenEmpty: String(process.env.ZALO_SKIP_EMPTY ?? "1") !== "0",
       configured: Boolean(process.env.ZALO_BOT_TOKEN && process.env.ZALO_CHAT_ID),
       hasToken: Boolean(process.env.ZALO_BOT_TOKEN),
       hasChatId: Boolean(process.env.ZALO_CHAT_ID),
@@ -713,7 +700,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: `Unsupported action: ${action}` });
   }
 
-  // 4. GET Cron execution (triggered daily at 00:00 UTC === 07:00 VN by Vercel Cron)
+  // 4. GET Cron execution (triggered daily at 23:00 UTC === 06:00 VN by Vercel Cron)
   if (method === "GET") {
     const cronSecret = process.env.CRON_SECRET;
     if (cronSecret) {
@@ -743,11 +730,11 @@ export default async function handler(req, res) {
     const apiMode = process.env.ZALO_API_MODE === "oa" ? "oa" : "bot";
 
     const digest = await buildDailyDigest(dayMode);
-    if (digest.totalMatches === 0 && String(process.env.ZALO_SKIP_EMPTY || "") === "1") {
+    if (digest.totalMatches === 0 && String(process.env.ZALO_SKIP_EMPTY ?? "1") !== "0") {
       return res.status(200).json({
         ok: true,
         skipped: true,
-        reason: "No matches today or tomorrow",
+        reason: "No matches or results today or tomorrow",
       });
     }
 

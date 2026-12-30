@@ -1,4 +1,4 @@
-name: Zalo Bot Daily Match Schedule (07:00 VN)
+name: Zalo Bot Daily Match Schedule (06:00 VN)
 
 on:
   workflow_dispatch:
