@@ -21,7 +21,8 @@ window.WH_APP = (() => {
     view: "matches", // 'matches' | 'ai' | 'standings' | 'analytics' | 'overview'
     dateMode: "today", // 'yesterday' | 'today' | 'tomorrow' | 'custom'
     selectedDate: getVietnamDateString(0),
-    fallbackDate: null, // Set when Today has 0 matches and auto-displays Tomorrow
+    activeMatchesList: [], // Combined matches currently rendered on Matches view
+    activeMatchesDateKey: "",
     leagueFilter: "all", // 'all' | leagueKey
     standingsLeague: "ENG-Premier League",
     analyticsLeague: "ENG-Premier League",
@@ -162,11 +163,10 @@ window.WH_APP = (() => {
         ? otherLeagues.filter((l) => l.matchHistory || l.key === "INT-Europa League")
         : otherLeagues;
 
-    const activeMatchesDate =
-      state.view === "matches" && state.dateMode === "today" && state.fallbackDate
-        ? state.fallbackDate
-        : state.selectedDate;
-    const currentMatches = state.matchesByDate.get(activeMatchesDate) || [];
+    const currentMatches =
+      state.view === "matches" && state.activeMatchesDateKey === state.selectedDate
+        ? state.activeMatchesList
+        : state.matchesByDate.get(state.selectedDate) || [];
     const countFor = (key) => {
       if (state.view !== "matches") return "";
       const cnt =
@@ -316,7 +316,6 @@ window.WH_APP = (() => {
 
     if (state.view === "matches") {
       const targetDate = state.selectedDate;
-      state.fallbackDate = null;
       let list = state.matchesByDate.get(targetDate);
       if (!list || force) {
         showLoading(
@@ -329,9 +328,12 @@ window.WH_APP = (() => {
         if (mySeq !== renderSeq) return;
       }
 
-      // If viewing Today and Today has 0 matches, automatically display Tomorrow's fixtures if available
-      let displayList = list;
-      if (state.dateMode === "today" && list.length === 0) {
+      // When viewing Today and Today has no upcoming/live matches left (either 0 matches or all finished),
+      // automatically append Tomorrow's upcoming fixtures right below Today's results!
+      let displayList = [...list];
+      let fallbackInfo = null;
+      const hasTodayUpcoming = list.some((m) => m.isUpcoming || m.isLive);
+      if (state.dateMode === "today" && !hasTodayUpcoming) {
         const tomorrowDate = shiftDateString(targetDate, 1);
         let nextList = state.matchesByDate.get(tomorrowDate);
         if (!nextList || force) {
@@ -339,11 +341,25 @@ window.WH_APP = (() => {
           state.matchesByDate.set(tomorrowDate, nextList);
           if (mySeq !== renderSeq) return;
         }
-        if (nextList && nextList.length > 0) {
-          state.fallbackDate = tomorrowDate;
-          displayList = nextList;
+        const nextUpcoming = (nextList || []).filter((m) => m.isUpcoming || m.isLive);
+        if (nextUpcoming.length > 0) {
+          const seenIds = new Set(displayList.map((m) => m.id));
+          nextUpcoming.forEach((m) => {
+            if (!seenIds.has(m.id)) {
+              seenIds.add(m.id);
+              displayList.push(m);
+            }
+          });
+          fallbackInfo = {
+            fromDate: targetDate,
+            toDate: tomorrowDate,
+            onlyEmptyToday: list.length === 0,
+          };
         }
       }
+
+      state.activeMatchesList = displayList;
+      state.activeMatchesDateKey = targetDate;
 
       if (state.leagueFilter === "VNM-V.League 1" && (!state.vleagueFallback || force)) {
         state.vleagueFallback = await SD.fetchVLeagueRecentAndUpcoming(force);
@@ -361,10 +377,6 @@ window.WH_APP = (() => {
           computePredictionForMatch(m);
         }
       });
-
-      const fallbackInfo = state.fallbackDate
-        ? { fromDate: targetDate, toDate: state.fallbackDate }
-        : null;
 
       const paintMatches = () => {
         if (mySeq !== renderSeq) return;

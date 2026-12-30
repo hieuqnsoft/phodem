@@ -702,12 +702,13 @@ window.WH_RENDER = (() => {
       `;
     }
 
-    const fallbackBanner = fallbackInfo
-      ? `<div class="alert-banner info">
-           ${icon("info", 16)}
-           <span>Hôm nay (<strong>${esc(formatShortDate(fallbackInfo.fromDate))}</strong>) không có trận đấu — tự động hiển thị lịch thi đấu <strong>Ngày mai (${esc(formatShortDate(fallbackInfo.toDate))})</strong>.</span>
-         </div>`
-      : "";
+    const fallbackBanner =
+      fallbackInfo && fallbackInfo.onlyEmptyToday
+        ? `<div class="alert-banner info">
+             ${icon("info", 16)}
+             <span>Hôm nay (<strong>${esc(formatShortDate(fallbackInfo.fromDate))}</strong>) không có trận đấu — tự động hiển thị lịch thi đấu <strong>Ngày mai (${esc(formatShortDate(fallbackInfo.toDate))})</strong>.</span>
+           </div>`
+        : "";
 
     const live = matches.filter((m) => m.isLive);
     const upcoming = matches.filter((m) => m.isUpcoming);
@@ -760,10 +761,8 @@ window.WH_RENDER = (() => {
           </div>`
         : "";
 
-    if (dateMode === "today" && isMorning && !fallbackInfo) {
-      return fallbackBanner + liveBlock + finishedBlock + upcomingBlock;
-    }
-    return fallbackBanner + liveBlock + upcomingBlock + finishedBlock;
+    // Always place upcoming fixtures directly below finished results (with live matches at the very top)
+    return fallbackBanner + liveBlock + finishedBlock + upcomingBlock;
   }
 
   // =========================================================================
