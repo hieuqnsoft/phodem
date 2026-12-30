@@ -1,9 +1,9 @@
 /**
  * Vercel Serverless Function & Daily Cron Endpoint: Zalo Bot Match Schedule Notifier
  *
- * Official Zalo Bot API (https://docs.zaloplatforms.com/docs/BOT/apis/sendMessage):
- *   POST https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage
- *   Body: { "chat_id": "<CHAT_ID>", "parse_mode": "markdown", "text": "..." }
+ * Official Zalo Bot API (https://docs.zaloplatforms.com/docs/BOT/apis/sendPhoto & sendMessage):
+ *   POST https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendPhoto (multipart/form-data PNG image)
+ *   POST https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage (text fallback)
  *   (Also supports Zalo OA v3 API https://openapi.zalo.me/v3.0/oa/message/cs when apiMode === "oa")
  *
  * Automated Schedule (vercel.json):
@@ -14,10 +14,12 @@
  *   ZALO_CHAT_ID     - Recipient chat_id / group chat_id (comma-separated for multiple chats)
  *   ZALO_TARGET_DAY  - "auto" (default: today; includes tomorrow when today only has finished results or 0 matches)
  *                      | "today" | "tomorrow" | "both"
+ *   ZALO_SEND_MODE   - "image" (default: PNG card via sendPhoto) | "text" (compact markdown via sendMessage)
  *   ZALO_API_MODE    - "bot" (default, bot-api.zaloplatforms.com) | "oa" (openapi.zalo.me v3)
  *   ZALO_SKIP_EMPTY  - "1" (default: skip cron send if 0 matches) | "0" (force send even if empty)
  *   CRON_SECRET      - Optional Vercel Cron bearer secret
  */
+import { renderDigestPng } from "./_lib/zalo-card.js";
 
 const NOTIFY_LEAGUES = [
   { key: "ENG-Premier League", name: "Ngoại Hạng Anh", espn: "eng.1", priority: 1, fullLeague: true },
@@ -285,24 +287,31 @@ function calibrateLinesFromOdds(o) {
   };
 }
 
-function parseLineSummary(comp) {
+function parseOddsInfo(comp) {
   const o = Array.isArray(comp?.odds)
     ? comp.odds.find((x) => x && (x.moneyline || x.pointSpread || x.total || x.overUnder !== undefined || x.details))
     : null;
-  if (!o) return "";
+  if (!o) return { ahLabel: "", ouLabel: "", oddsText: "" };
   const cal = calibrateLinesFromOdds(o);
   if (cal) {
-    return ` [Chấp ${cal.ahLabel} · T/X ${cal.ouLabel}]`;
+    return {
+      ahLabel: cal.ahLabel,
+      ouLabel: cal.ouLabel,
+      oddsText: ` [Chấp ${cal.ahLabel} · T/X ${cal.ouLabel}]`,
+    };
   }
   const parts = [];
-  const rawSpread = o.pointSpread?.home?.close?.line || o.pointSpread?.home?.open?.line || o.details || "";
-  if (rawSpread) parts.push(`Chấp ${String(rawSpread).trim()}`);
-  const rawOu = o.total?.over?.close?.line || o.total?.over?.open?.line || (o.overUnder !== undefined ? String(o.overUnder) : "");
-  if (rawOu) {
-    const ouClean = String(rawOu).replace(/^[ou]/i, "").trim();
-    if (ouClean) parts.push(`T/X ${ouClean}`);
-  }
-  return parts.length > 0 ? ` [${parts.join(" · ")}]` : "";
+  const rawSpread = String(o.pointSpread?.home?.close?.line || o.pointSpread?.home?.open?.line || o.details || "").trim();
+  if (rawSpread) parts.push(`Chấp ${rawSpread}`);
+  const rawOu = String(o.total?.over?.close?.line || o.total?.over?.open?.line || (o.overUnder !== undefined ? String(o.overUnder) : ""))
+    .replace(/^[ou]/i, "")
+    .trim();
+  if (rawOu) parts.push(`T/X ${rawOu}`);
+  return {
+    ahLabel: rawSpread,
+    ouLabel: rawOu,
+    oddsText: parts.length > 0 ? ` [${parts.join(" · ")}]` : "",
+  };
 }
 
 async function fetchEspnLeagueDay(league, yyyymmdd) {
@@ -331,6 +340,7 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
         const st = (comp?.status || ev.status || {})?.type || {};
         const isFinished = st.state === "post" || st.completed === true;
         const isLive = st.state === "in";
+        const odds = parseOddsInfo(comp);
         return {
           id: String(ev.id),
           leagueKey: league.key,
@@ -344,7 +354,9 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
           awayScore: away.score,
           isFinished,
           isLive,
-          oddsText: parseLineSummary(comp),
+          ahLabel: odds.ahLabel,
+          ouLabel: odds.ouLabel,
+          oddsText: odds.oddsText,
         };
       })
       .filter(Boolean);
@@ -455,14 +467,17 @@ async function buildDailyDigest(dayMode = "auto") {
   }
 
   const lines = [];
+  const sections = [];
   let resolvedDay = dayMode;
   let totalMatches = 0;
 
   if (dayMode === "today") {
     lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+    sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
     totalMatches = todayMatches.length;
   } else if (dayMode === "tomorrow") {
     lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    sections.push({ label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
     totalMatches = tomorrowMatches.length;
   } else if (dayMode === "both") {
     lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
@@ -470,16 +485,19 @@ async function buildDailyDigest(dayMode = "auto") {
     lines.push("---");
     lines.push("");
     lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
+    sections.push({ label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
     totalMatches = todayMatches.length + tomorrowMatches.length;
   } else {
     // Smart "auto" mode:
-    // - If Today still has upcoming/live matches -> send Today (and note tomorrow if any).
+    // - If Today still has upcoming/live matches -> send Today.
     // - If Today only has finished results and Tomorrow has upcoming matches -> send Today's results + Tomorrow's schedule.
     // - If Today has 0 matches and Tomorrow has matches -> send Tomorrow.
     const todayUpcomingCount = todayMatches.filter((m) => !m.isFinished).length;
     if (todayUpcomingCount > 0) {
       resolvedDay = "today";
       lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+      sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
       totalMatches = todayMatches.length;
     } else if (todayMatches.length > 0 && tomorrowMatches.length > 0) {
       resolvedDay = "both";
@@ -488,18 +506,23 @@ async function buildDailyDigest(dayMode = "auto") {
       lines.push("---");
       lines.push("");
       lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+      sections.push({ badge: "KẾT QUẢ", label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
+      sections.push({ badge: "LỊCH THI ĐẤU", label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
       totalMatches = todayMatches.length + tomorrowMatches.length;
     } else if (tomorrowMatches.length > 0) {
       resolvedDay = "tomorrow";
       lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+      sections.push({ badge: "LỊCH THI ĐẤU", label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
       totalMatches = tomorrowMatches.length;
     } else if (todayMatches.length > 0) {
       resolvedDay = "today";
       lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+      sections.push({ badge: "KẾT QUẢ", label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
       totalMatches = todayMatches.length;
     } else {
       resolvedDay = "empty";
       lines.push(...buildSectionLines("HÔM NAY", todayStr, []));
+      sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: [] });
       totalMatches = 0;
     }
   }
@@ -515,6 +538,7 @@ async function buildDailyDigest(dayMode = "auto") {
     todayCount: todayMatches.length,
     tomorrowCount: tomorrowMatches.length,
     totalMatches,
+    sections,
     fullText,
     chunks,
   };
@@ -566,20 +590,100 @@ async function sendZaloMessage({ botToken, chatId, text, apiMode = "bot" }) {
   return { ok: Boolean(data.ok), httpStatus: resp.status, data };
 }
 
-async function sendDigestToRecipients({ botToken, chatIds, chunks, apiMode }) {
+/**
+ * Official Zalo Bot Platform sendPhoto API (multipart/form-data PNG upload, up to 10MB)
+ * Docs: https://docs.zaloplatforms.com/docs/BOT/apis/sendPhoto
+ */
+async function sendZaloPhoto({ botToken, chatId, pngBuffer, caption = "" }) {
+  const url = `https://bot-api.zaloplatforms.com/bot${encodeURIComponent(botToken)}/sendPhoto`;
+  const form = new FormData();
+  form.append("chat_id", String(chatId).trim());
+  form.append("photo", new Blob([pngBuffer], { type: "image/png" }), "lich-thi-dau.png");
+  if (caption) {
+    form.append("caption", caption.slice(0, 2000));
+  }
+  const resp = await fetch(url, {
+    method: "POST",
+    body: form,
+  });
+  const data = await resp.json().catch(() => ({ ok: false, description: `HTTP ${resp.status}` }));
+  return { ok: Boolean(data.ok), httpStatus: resp.status, data };
+}
+
+async function sendDigestToRecipients({ botToken, chatIds, digest, apiMode, sendMode = "image" }) {
   const results = [];
+  const wantImage = sendMode !== "text" && apiMode === "bot";
+  let pngBuffer = null;
+  let renderError = null;
+
+  if (wantImage) {
+    try {
+      pngBuffer = await renderDigestPng(digest);
+    } catch (err) {
+      renderError = err?.message || "Image render failed";
+    }
+  }
+
   for (const chatId of chatIds) {
-    for (let i = 0; i < chunks.length; i++) {
+    const maskedId = chatId.length > 6 ? `${chatId.slice(0, 3)}***${chatId.slice(-3)}` : "***";
+
+    if (pngBuffer) {
+      const photoRes = await sendZaloPhoto({
+        botToken,
+        chatId,
+        pngBuffer,
+      });
+      if (photoRes.ok) {
+        results.push({
+          chatId: maskedId,
+          format: "image",
+          imageBytes: pngBuffer.length,
+          part: 1,
+          totalParts: 1,
+          ok: true,
+          httpStatus: photoRes.httpStatus,
+          error: null,
+          messageId: photoRes.data?.result?.message_id || null,
+        });
+        continue;
+      }
+      // Fall back to text if sendPhoto fails so the alert is still delivered
+      const fallbackErr = photoRes.data?.description || photoRes.data?.message || `Photo error ${photoRes.httpStatus}`;
+      for (let i = 0; i < digest.chunks.length; i++) {
+        const res = await sendZaloMessage({
+          botToken,
+          chatId,
+          text: digest.chunks[i],
+          apiMode,
+        });
+        results.push({
+          chatId: maskedId,
+          format: "text_fallback",
+          photoError: fallbackErr,
+          part: i + 1,
+          totalParts: digest.chunks.length,
+          ok: res.ok,
+          httpStatus: res.httpStatus,
+          error: res.ok ? null : res.data?.description || res.data?.message || `Error ${res.httpStatus}`,
+          messageId: res.data?.result?.message_id || res.data?.data?.message_id || null,
+        });
+      }
+      continue;
+    }
+
+    for (let i = 0; i < digest.chunks.length; i++) {
       const res = await sendZaloMessage({
         botToken,
         chatId,
-        text: chunks[i],
+        text: digest.chunks[i],
         apiMode,
       });
       results.push({
-        chatId: chatId.length > 6 ? `${chatId.slice(0, 3)}***${chatId.slice(-3)}` : "***",
+        chatId: maskedId,
+        format: renderError ? "text_fallback" : "text",
+        ...(renderError ? { photoError: renderError } : {}),
         part: i + 1,
-        totalParts: chunks.length,
+        totalParts: digest.chunks.length,
         ok: res.ok,
         httpStatus: res.httpStatus,
         error: res.ok ? null : res.data?.description || res.data?.message || `Error ${res.httpStatus}`,
@@ -591,10 +695,28 @@ async function sendDigestToRecipients({ botToken, chatIds, chunks, apiMode }) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
 
   const method = (req.method || "GET").toUpperCase();
+
+  // 0. Live PNG image preview endpoint (safe, read-only, returns image/png directly)
+  if (method === "GET" && String(req.query.preview || "") === "image") {
+    const dayMode = ["auto", "today", "tomorrow", "both"].includes(String(req.query.day || ""))
+      ? String(req.query.day)
+      : process.env.ZALO_TARGET_DAY || "auto";
+    try {
+      const digest = await buildDailyDigest(dayMode);
+      const pngBuffer = await renderDigestPng(digest);
+      res.setHeader("Content-Type", "image/png");
+      res.setHeader("Content-Disposition", `inline; filename="lich-thi-dau-${digest.todayStr}.png"`);
+      return res.status(200).send(pngBuffer);
+    } catch (err) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to render PNG image" });
+    }
+  }
+
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   // 1. Status check (no secrets exposed)
   if (method === "GET" && String(req.query.status || "") === "1") {
@@ -607,6 +729,7 @@ export default async function handler(req, res) {
       hasToken: Boolean(process.env.ZALO_BOT_TOKEN),
       hasChatId: Boolean(process.env.ZALO_CHAT_ID),
       defaultDayMode: process.env.ZALO_TARGET_DAY || "auto",
+      defaultSendMode: process.env.ZALO_SEND_MODE === "text" ? "text" : "image",
       defaultApiMode: process.env.ZALO_API_MODE || "bot",
     });
   }
@@ -636,6 +759,7 @@ export default async function handler(req, res) {
       ? String(body.dayMode)
       : process.env.ZALO_TARGET_DAY || "auto";
     const apiMode = body.apiMode === "oa" ? "oa" : process.env.ZALO_API_MODE === "oa" ? "oa" : "bot";
+    const sendMode = body.sendMode === "text" ? "text" : body.sendMode === "image" ? "image" : process.env.ZALO_SEND_MODE === "text" ? "text" : "image";
 
     if (action === "preview") {
       const digest = await buildDailyDigest(dayMode);
@@ -682,16 +806,18 @@ export default async function handler(req, res) {
       const deliveries = await sendDigestToRecipients({
         botToken,
         chatIds,
-        chunks: digest.chunks,
+        digest,
         apiMode,
+        sendMode,
       });
       const allOk = deliveries.length > 0 && deliveries.every((d) => d.ok);
       return res.status(allOk ? 200 : 502).json({
         ok: allOk,
         dayMode: digest.dayMode,
         resolvedDay: digest.resolvedDay,
+        sendMode,
         totalMatches: digest.totalMatches,
-        chunksSent: digest.chunks.length,
+        chunksSent: deliveries.length,
         deliveries,
         error: allOk ? null : deliveries.find((d) => !d.ok)?.error || "Gửi Zalo thất bại",
       });
@@ -728,6 +854,13 @@ export default async function handler(req, res) {
       ? String(req.query.day)
       : process.env.ZALO_TARGET_DAY || "auto";
     const apiMode = process.env.ZALO_API_MODE === "oa" ? "oa" : "bot";
+    const sendMode = req.query.format === "text"
+      ? "text"
+      : req.query.format === "image"
+      ? "image"
+      : process.env.ZALO_SEND_MODE === "text"
+      ? "text"
+      : "image";
 
     const digest = await buildDailyDigest(dayMode);
     if (digest.totalMatches === 0 && String(process.env.ZALO_SKIP_EMPTY ?? "1") !== "0") {
@@ -741,8 +874,9 @@ export default async function handler(req, res) {
     const deliveries = await sendDigestToRecipients({
       botToken,
       chatIds,
-      chunks: digest.chunks,
+      digest,
       apiMode,
+      sendMode,
     });
     const allOk = deliveries.length > 0 && deliveries.every((d) => d.ok);
     return res.status(allOk ? 200 : 502).json({
@@ -750,6 +884,7 @@ export default async function handler(req, res) {
       triggeredAt: new Date().toISOString(),
       dayMode: digest.dayMode,
       resolvedDay: digest.resolvedDay,
+      sendMode,
       totalMatches: digest.totalMatches,
       deliveries,
     });

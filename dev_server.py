@@ -220,14 +220,24 @@ class SoccerDataProxyHandler(http.server.SimpleHTTPRequestHandler):
 import handler from '{module_path}';
 const payloadIn = JSON.parse(process.env.__API_REQ || '{{}}');
 let statusCode = 200;
+let headers = {{}};
 let out = null;
+let binB64 = null;
 const res = {{
-  setHeader() {{}},
+  setHeader(k, v) {{ headers[String(k).toLowerCase()] = String(v); }},
   status(c) {{ statusCode = c; return this; }},
   json(d) {{ out = d; return this; }},
+  send(d) {{
+    if (Buffer.isBuffer(d) || d instanceof Uint8Array) {{
+      binB64 = Buffer.from(d).toString('base64');
+    }} else {{
+      out = d;
+    }}
+    return this;
+  }},
 }};
 await handler({{ method: payloadIn.method, query: payloadIn.query || {{}}, body: payloadIn.body || {{}}, headers: {{}} }}, res);
-process.stdout.write(JSON.stringify({{ statusCode, out }}));
+process.stdout.write(JSON.stringify({{ statusCode, headers, out, binB64 }}));
 """
         env = dict(os.environ)
         env["__API_REQ"] = json.dumps({"method": method, "query": params, "body": body_obj})
@@ -243,7 +253,19 @@ process.stdout.write(JSON.stringify({{ statusCode, out }}));
                 self._send_json(500, {"ok": False, "error": proc.stderr.strip() or "Node API handler error"})
                 return
             res_obj = json.loads(proc.stdout.strip())
-            self._send_json(int(res_obj.get("statusCode", 200)), res_obj.get("out") or {})
+            status_code = int(res_obj.get("statusCode", 200))
+            if res_obj.get("binB64"):
+                import base64
+                raw_bin = base64.b64decode(res_obj["binB64"])
+                ct = (res_obj.get("headers") or {}).get("content-type", "application/octet-stream")
+                self.send_response(status_code)
+                self.send_header("Content-Type", ct)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw_bin)))
+                self.end_headers()
+                self.wfile.write(raw_bin)
+                return
+            self._send_json(status_code, res_obj.get("out") or {})
         except Exception as e:
             self._send_json(500, {"ok": False, "error": str(e)})
 

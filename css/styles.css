@@ -3525,6 +3525,23 @@ main:focus {
   overflow-y: auto;
 }
 
+.zalo-preview-img-wrap {
+  padding: 10px;
+  background: #e2e8f0;
+  display: flex;
+  justify-content: center;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.zalo-preview-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+
 .zalo-guide-box {
   padding: 12px 14px;
   border-radius: var(--radius-md);

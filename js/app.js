@@ -822,6 +822,7 @@ window.WH_APP = (() => {
       botToken: el("zalo-bot-token")?.value?.trim() || "",
       chatId: el("zalo-chat-id")?.value?.trim() || "",
       dayMode: el("zalo-day-mode")?.value || "auto",
+      sendMode: el("zalo-send-mode")?.value || "image",
       apiMode: el("zalo-api-mode")?.value || "bot",
     };
     try {
@@ -848,9 +849,10 @@ window.WH_APP = (() => {
     try {
       const resp = await fetch("/api/zalo-notify?status=1");
       const data = await resp.json();
+      const fmtLabel = data?.defaultSendMode === "text" ? "Văn bản" : "Hình ảnh PNG";
       if (data?.configured) {
         statusBox.className = "alert-banner info";
-        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 06:00 sáng (VN) đã sẵn sàng:</strong> Tự động gửi mỗi sáng khi có lịch hoặc kết quả (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
+        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 06:00 sáng (VN) đã sẵn sàng:</strong> Tự động gửi dạng <strong>${R.esc(fmtLabel)}</strong> mỗi sáng khi có lịch hoặc kết quả (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
       } else {
         statusBox.className = "alert-banner warning";
         statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 06:00 sáng (VN) đã tạo trên Vercel Cron (chỉ gửi khi có lịch hoặc kết quả).</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
@@ -870,6 +872,7 @@ window.WH_APP = (() => {
     if (el("zalo-bot-token")) el("zalo-bot-token").value = draft.botToken || "";
     if (el("zalo-chat-id")) el("zalo-chat-id").value = draft.chatId || "";
     if (el("zalo-day-mode")) el("zalo-day-mode").value = draft.dayMode || "auto";
+    if (el("zalo-send-mode")) el("zalo-send-mode").value = draft.sendMode || "image";
     if (el("zalo-api-mode")) el("zalo-api-mode").value = draft.apiMode || "bot";
 
     showZaloFeedback("", "");
@@ -897,9 +900,52 @@ window.WH_APP = (() => {
 
   async function previewZaloDigest() {
     const pre = el("zalo-preview-text");
+    const imgWrap = el("zalo-preview-img-wrap");
+    const imgEl = el("zalo-preview-img");
+    const dlLink = el("zalo-preview-download");
     const meta = el("zalo-preview-meta");
     const dayMode = el("zalo-day-mode")?.value || "auto";
-    if (pre) pre.textContent = "Đang tổng hợp lịch thi đấu trực tiếp từ SoccerData (ESPN)...";
+    const sendMode = el("zalo-send-mode")?.value || "image";
+    const apiMode = el("zalo-api-mode")?.value || "bot";
+    const showImage = sendMode !== "text" && apiMode === "bot";
+
+    if (showImage) {
+      if (pre) {
+        pre.textContent = "Đang tạo hình ảnh PNG lịch thi đấu & kết quả...";
+        pre.classList.remove("hidden");
+      }
+      if (imgWrap) imgWrap.classList.add("hidden");
+      const imgUrl = `/api/zalo-notify?preview=image&day=${encodeURIComponent(dayMode)}&_t=${Date.now()}`;
+      if (dlLink) {
+        dlLink.href = `/api/zalo-notify?preview=image&day=${encodeURIComponent(dayMode)}`;
+        dlLink.classList.remove("hidden");
+      }
+      if (meta) meta.textContent = "Đang tạo ảnh PNG...";
+      if (imgEl) {
+        imgEl.onload = () => {
+          if (pre) pre.classList.add("hidden");
+          if (imgWrap) imgWrap.classList.remove("hidden");
+          if (meta) meta.textContent = `PNG ${imgEl.naturalWidth}×${imgEl.naturalHeight}px`;
+        };
+        imgEl.onerror = () => {
+          if (imgWrap) imgWrap.classList.add("hidden");
+          if (pre) {
+            pre.classList.remove("hidden");
+            pre.textContent = "Không tạo được ảnh PNG xem trước. Hãy thử chuyển sang chế độ Văn bản hoặc tải lại.";
+          }
+          if (meta) meta.textContent = "Lỗi tạo ảnh";
+        };
+        imgEl.src = imgUrl;
+      }
+      return;
+    }
+
+    if (imgWrap) imgWrap.classList.add("hidden");
+    if (dlLink) dlLink.classList.add("hidden");
+    if (pre) {
+      pre.classList.remove("hidden");
+      pre.textContent = "Đang tổng hợp lịch thi đấu trực tiếp từ SoccerData (ESPN)...";
+    }
     try {
       const resp = await fetch(`/api/zalo-notify?preview=1&day=${encodeURIComponent(dayMode)}`);
       const data = await resp.json();
@@ -950,7 +996,11 @@ window.WH_APP = (() => {
     const cfg = saveZaloDraft();
     const btn = el("btn-zalo-send");
     if (btn) btn.disabled = true;
-    showZaloFeedback("info", "Đang gửi thông báo lịch thi đấu tới Bot Zalo...");
+    const isImg = cfg.sendMode !== "text" && cfg.apiMode === "bot";
+    showZaloFeedback(
+      "info",
+      isImg ? "Đang tạo ảnh PNG & gửi qua Zalo sendPhoto..." : "Đang gửi thông báo lịch thi đấu tới Bot Zalo..."
+    );
     try {
       const resp = await fetch("/api/zalo-notify", {
         method: "POST",
@@ -960,6 +1010,7 @@ window.WH_APP = (() => {
           botToken: cfg.botToken,
           chatId: cfg.chatId,
           dayMode: cfg.dayMode,
+          sendMode: cfg.sendMode,
           apiMode: cfg.apiMode,
         }),
       });
@@ -967,10 +1018,14 @@ window.WH_APP = (() => {
       if (!data?.ok) {
         showZaloFeedback("error", `Gửi thất bại: ${data?.error || "Kiểm tra lại Bot Token & Chat ID"}`);
       } else {
-        showZaloFeedback(
-          "info",
-          `Đã gửi thành công ${data.totalMatches} trận (${data.chunksSent} tin nhắn) tới Zalo!`
-        );
+        const sentImage = Array.isArray(data.deliveries) && data.deliveries.some((d) => d.format === "image");
+        const fellBack = Array.isArray(data.deliveries) && data.deliveries.some((d) => d.format === "text_fallback");
+        const detail = sentImage
+          ? "dạng hình ảnh PNG"
+          : fellBack
+          ? "dạng văn bản dự phòng"
+          : `${data.chunksSent} tin nhắn`;
+        showZaloFeedback("info", `Đã gửi thành công ${data.totalMatches} trận (${detail}) tới Zalo!`);
       }
     } catch (err) {
       showZaloFeedback("error", `Lỗi gửi tin: ${err.message}`);

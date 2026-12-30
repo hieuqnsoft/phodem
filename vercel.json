@@ -15,6 +15,11 @@
       "destination": "https://sports.core.api.espn.com/:path*"
     }
   ],
+  "functions": {
+    "api/zalo-notify.js": {
+      "includeFiles": "api/_assets/**"
+    }
+  },
   "crons": [
     {
       "path": "/api/zalo-notify",

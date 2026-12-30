@@ -24,7 +24,7 @@
     />
 
     <!-- UI/UX Pro Max Bespoke Design System -->
-    <link rel="stylesheet" href="css/styles.css?v=20261230d" />
+    <link rel="stylesheet" href="css/styles.css?v=20261230e" />
   </head>
   <body>
     <!-- Top Header -->
@@ -276,10 +276,18 @@
             </div>
 
             <div class="ai-field">
+              <label for="zalo-send-mode">Định dạng gửi qua Zalo</label>
+              <select id="zalo-send-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft(); window.WH_APP.previewZaloDigest()">
+                <option value="image">Hình ảnh PNG (sendPhoto — đẹp, dễ nhìn)</option>
+                <option value="text">Văn bản (format chữ gọn)</option>
+              </select>
+            </div>
+
+            <div class="ai-field" style="grid-column:1 / -1">
               <label for="zalo-api-mode">Chuẩn API Zalo</label>
-              <select id="zalo-api-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft()">
+              <select id="zalo-api-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft(); window.WH_APP.previewZaloDigest()">
                 <option value="bot">Zalo Bot Platform (bot-api.zaloplatforms.com)</option>
-                <option value="oa">Zalo Official Account v3 (openapi.zalo.me)</option>
+                <option value="oa">Zalo Official Account v3 (openapi.zalo.me — chỉ hỗ trợ văn bản)</option>
               </select>
             </div>
           </div>
@@ -289,7 +297,7 @@
               Kiểm tra Bot
             </button>
             <button id="btn-zalo-preview" type="button" class="btn-secondary" onclick="window.WH_APP.previewZaloDigest()">
-              Xem trước tin nhắn
+              Xem trước
             </button>
             <button id="btn-zalo-send" type="button" class="btn-primary" onclick="window.WH_APP.sendZaloNow()">
               Gửi thử ngay
@@ -300,18 +308,24 @@
 
           <div class="zalo-preview-card">
             <div class="zalo-preview-head">
-              <strong>Nội dung tin nhắn dự kiến gửi qua Zalo</strong>
-              <span id="zalo-preview-meta" class="mono" style="font-size:0.74rem;color:var(--ink-muted)">—</span>
+              <strong>Xem trước nội dung gửi qua Zalo</strong>
+              <span style="display:flex;align-items:center;gap:10px">
+                <a id="zalo-preview-download" class="action-link hidden" href="/api/zalo-notify?preview=image&day=auto" target="_blank" rel="noopener">Mở ảnh gốc</a>
+                <span id="zalo-preview-meta" class="mono" style="font-size:0.74rem;color:var(--ink-muted)">—</span>
+              </span>
             </div>
-            <pre id="zalo-preview-text" class="zalo-preview-pre">Bấm "Xem trước tin nhắn" để tải lịch thi đấu mới nhất...</pre>
+            <div id="zalo-preview-img-wrap" class="zalo-preview-img-wrap hidden">
+              <img id="zalo-preview-img" class="zalo-preview-img" alt="Ảnh lịch thi đấu và kết quả gửi qua Zalo" />
+            </div>
+            <pre id="zalo-preview-text" class="zalo-preview-pre">Bấm "Xem trước" để tải lịch thi đấu mới nhất...</pre>
           </div>
 
           <div class="zalo-guide-box">
             <div class="zalo-guide-title">Kích hoạt chạy tự động mỗi ngày lúc 06:00 sáng (Vercel Cron)</div>
             <ol class="zalo-guide-list">
               <li>Mở dự án trên <strong>Vercel → Settings → Environment Variables</strong>.</li>
-              <li>Thêm 3 biến: <code>ZALO_BOT_TOKEN</code>, <code>ZALO_CHAT_ID</code> và <code>ZALO_TARGET_DAY</code> (<code>auto</code>, <code>today</code>, <code>tomorrow</code> hoặc <code>both</code>).</li>
-              <li>Redeploy 1 lần — Vercel Cron (<code>0 23 * * *</code> UTC = <strong>06:00 sáng giờ VN</strong>) sẽ tự động gọi <code>/api/zalo-notify</code> mỗi sáng và chỉ gửi tin khi có lịch thi đấu hoặc kết quả.</li>
+              <li>Thêm biến: <code>ZALO_BOT_TOKEN</code>, <code>ZALO_CHAT_ID</code> (tuỳ chọn <code>ZALO_TARGET_DAY</code> = <code>auto</code> và <code>ZALO_SEND_MODE</code> = <code>image</code> hoặc <code>text</code>).</li>
+              <li>Redeploy 1 lần — Vercel Cron (<code>0 23 * * *</code> UTC = <strong>06:00 sáng giờ VN</strong>) sẽ tự động tạo ảnh PNG và gửi qua Bot Zalo mỗi sáng khi có lịch thi đấu hoặc kết quả.</li>
             </ol>
           </div>
         </div>
@@ -396,6 +410,6 @@
     <script src="js/soccerdata.js?v=20261230b"></script>
     <script src="js/predictor.js?v=20261230b"></script>
     <script src="js/render.js?v=20261230b"></script>
-    <script src="js/app.js?v=20261230d"></script>
+    <script src="js/app.js?v=20261230e"></script>
   </body>
 </html>
