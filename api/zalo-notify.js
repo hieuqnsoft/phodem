@@ -21,14 +21,14 @@
 const NOTIFY_LEAGUES = [
   { key: "ENG-Premier League", name: "Ngoại Hạng Anh", espn: "eng.1", priority: 1, fullLeague: true },
   { key: "INT-Champions League", name: "Cúp C1 Châu Âu", espn: "uefa.champions", priority: 2, fullLeague: false },
-  { key: "ESP-La Liga", name: "La Liga (Tây Ban Nha)", espn: "esp.1", priority: 3, fullLeague: false },
-  { key: "ITA-Serie A", name: "Serie A (Ý)", espn: "ita.1", priority: 4, fullLeague: false },
-  { key: "ESP-Copa del Rey", name: "Cúp Nhà Vua (Copa del Rey)", espn: "esp.copa_del_rey", priority: 5, fullLeague: false },
-  { key: "ESP-Supercopa", name: "Siêu Cúp Tây Ban Nha", espn: "esp.super_cup", priority: 6, fullLeague: false },
-  { key: "ITA-Coppa Italia", name: "Cúp Quốc Gia Ý (Coppa Italia)", espn: "ita.coppa_italia", priority: 7, fullLeague: false },
+  { key: "ESP-La Liga", name: "La Liga", espn: "esp.1", priority: 3, fullLeague: false },
+  { key: "ITA-Serie A", name: "Serie A", espn: "ita.1", priority: 4, fullLeague: false },
+  { key: "ESP-Copa del Rey", name: "Cúp Nhà Vua TBN", espn: "esp.copa_del_rey", priority: 5, fullLeague: false },
+  { key: "ESP-Supercopa", name: "Siêu Cúp TBN", espn: "esp.super_cup", priority: 6, fullLeague: false },
+  { key: "ITA-Coppa Italia", name: "Coppa Italia", espn: "ita.coppa_italia", priority: 7, fullLeague: false },
   { key: "ITA-Supercoppa", name: "Siêu Cúp Ý", espn: "ita.super_cup", priority: 8, fullLeague: false },
-  { key: "INT-Europa League", name: "Cúp C2 (Europa League)", espn: "uefa.europa", priority: 9, fullLeague: false },
-  { key: "INT-Conference League", name: "Cúp C3 (Conference League)", espn: "uefa.europa.conf", priority: 10, fullLeague: false },
+  { key: "INT-Europa League", name: "Cúp C2 Châu Âu", espn: "uefa.europa", priority: 9, fullLeague: false },
+  { key: "INT-Conference League", name: "Cúp C3 Châu Âu", espn: "uefa.europa.conf", priority: 10, fullLeague: false },
 ];
 
 const TRACKED_CLUB_PATTERNS = [
@@ -140,9 +140,18 @@ function formatVnTime(isoStr) {
   return `${String(vn.getUTCHours()).padStart(2, "0")}:${String(vn.getUTCMinutes()).padStart(2, "0")}`;
 }
 
+const VN_WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
 function formatVnDateHuman(dateStr) {
   const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : dateStr;
+}
+
+function formatVnShortDate(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateStr;
+  const utc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return `${VN_WEEKDAYS[utc.getUTCDay()]}, ${m[3]}/${m[2]}`;
 }
 
 function americanToDecimalNum(val) {
@@ -282,7 +291,7 @@ function parseLineSummary(comp) {
   if (!o) return "";
   const cal = calibrateLinesFromOdds(o);
   if (cal) {
-    return ` [Chấp ${cal.ahLabel} · T/X ${cal.ouLabel}]`;
+    return `Chấp ${cal.ahLabel}  ·  T/X ${cal.ouLabel}`;
   }
   const parts = [];
   const rawSpread = o.pointSpread?.home?.close?.line || o.pointSpread?.home?.open?.line || o.details || "";
@@ -292,7 +301,7 @@ function parseLineSummary(comp) {
     const ouClean = String(rawOu).replace(/^[ou]/i, "").trim();
     if (ouClean) parts.push(`T/X ${ouClean}`);
   }
-  return parts.length > 0 ? ` [${parts.join(" · ")}]` : "";
+  return parts.join("  ·  ");
 }
 
 async function fetchEspnLeagueDay(league, yyyymmdd) {
@@ -370,12 +379,14 @@ async function fetchMatchesForVnDate(dateStr) {
     .sort((a, b) => a.leaguePriority - b.leaguePriority || a.timestamp - b.timestamp);
 }
 
-function buildSectionLines(label, dateStr, matches) {
-  const lines = [];
-  lines.push(`**${label} (${formatVnDateHuman(dateStr)}) — ${matches.length} trận**`);
+function buildSectionBlocks(label, dateStr, matches) {
+  const blocks = [];
+  const countSuffix = matches.length > 0 ? ` (${matches.length} trận)` : "";
+  blocks.push(`# 📅 ${label} · ${formatVnShortDate(dateStr)}${countSuffix}`);
+
   if (matches.length === 0) {
-    lines.push("- Không có trận đấu nào thuộc các giải theo dõi.");
-    return lines;
+    blocks.push("Không có trận đấu nào.");
+    return blocks;
   }
 
   const byLeague = new Map();
@@ -388,36 +399,53 @@ function buildSectionLines(label, dateStr, matches) {
 
   const sortedLeagues = Array.from(byLeague.values()).sort((a, b) => a.priority - b.priority);
   sortedLeagues.forEach((g) => {
-    lines.push("");
-    lines.push(`**${g.name} (${g.items.length})**`);
+    const leagueTitle = `🏆 **${g.name.toUpperCase()}** (${g.items.length})`;
+    const finishedRows = [];
+    const upcomingCards = [];
+
     g.items.forEach((m) => {
       const t = formatVnTime(m.dateIso);
       const isMu = /man utd|manchester united/i.test(`${m.home} ${m.away}`);
       const muMark = isMu ? " {red}[MU]{/red}" : "";
       if (m.isFinished) {
-        lines.push(`- ${t} (FT) **${m.home} ${m.homeScore}-${m.awayScore} ${m.away}**${muMark}`);
+        finishedRows.push(`${t}  **${m.home} ${m.homeScore} - ${m.awayScore} ${m.away}**${muMark}  {green}FT{/green}`);
       } else if (m.isLive) {
-        lines.push(`- {red}LIVE{/red} **${m.home} ${m.homeScore ?? 0}-${m.awayScore ?? 0} ${m.away}**${muMark}`);
+        const scoreLine = `{red}LIVE{/red}  **${m.home} ${m.homeScore ?? 0} - ${m.awayScore ?? 0} ${m.away}**${muMark}`;
+        upcomingCards.push(m.oddsText ? `${scoreLine}\n  ${m.oddsText}` : scoreLine);
       } else {
-        lines.push(`- ${t} | **${m.home} vs ${m.away}**${muMark}${m.oddsText}`);
+        const matchLine = `{orange}${t}{/orange}  **${m.home} vs ${m.away}**${muMark}`;
+        upcomingCards.push(m.oddsText ? `${matchLine}\n  ${m.oddsText}` : matchLine);
       }
     });
+
+    if (finishedRows.length > 0 && upcomingCards.length === 0) {
+      // Compact results block directly under the league title
+      blocks.push(`${leagueTitle}\n${finishedRows.join("\n")}`);
+    } else if (finishedRows.length > 0) {
+      blocks.push(`${leagueTitle}\n${finishedRows.join("\n")}`);
+      upcomingCards.forEach((card) => blocks.push(card));
+    } else {
+      blocks.push(leagueTitle);
+      upcomingCards.forEach((card) => blocks.push(card));
+    }
   });
 
-  return lines;
+  return blocks;
 }
 
 /**
- * Split long message into chunks <= 1850 chars (Zalo Bot limit is 2000 chars per sendMessage)
+ * Split long message into chunks <= 1850 chars at atomic block boundaries
+ * (Zalo Bot limit is 2000 chars per sendMessage)
  */
-function chunkLinesForZalo(lines, maxLen = 1850) {
+function chunkBlocksForZalo(blocks, maxLen = 1850) {
   const chunks = [];
   let cur = "";
-  for (const line of lines) {
-    const candidate = cur ? `${cur}\n${line}` : line;
+  for (const block of blocks) {
+    if (!block) continue;
+    const candidate = cur ? `${cur}\n\n${block}` : block;
     if (candidate.length > maxLen && cur) {
       chunks.push(cur);
-      cur = line;
+      cur = block;
     } else {
       cur = candidate;
     }
@@ -444,51 +472,54 @@ async function buildDailyDigest(dayMode = "auto") {
     ]);
   }
 
-  const lines = ["# WILLIAM HIEU — LỊCH THI ĐẤU BÓNG ĐÁ", ""];
+  const blocks = [];
   let resolvedDay = dayMode;
   let totalMatches = 0;
 
   if (dayMode === "today") {
-    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+    blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
     totalMatches = todayMatches.length;
   } else if (dayMode === "tomorrow") {
-    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    blocks.push(...buildSectionBlocks("NGÀY MAI", tomorrowStr, tomorrowMatches));
     totalMatches = tomorrowMatches.length;
   } else if (dayMode === "both") {
-    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-    lines.push("");
-    lines.push("---");
-    lines.push("");
-    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+    blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
+    blocks.push("━━━━━━━━━━━━━━━");
+    blocks.push(...buildSectionBlocks("NGÀY MAI", tomorrowStr, tomorrowMatches));
     totalMatches = todayMatches.length + tomorrowMatches.length;
   } else {
-    // Smart "auto" mode: send Today if it has matches; if Today is empty, automatically send Tomorrow!
-    if (todayMatches.length > 0) {
+    // Smart "auto" mode:
+    // - If Today still has upcoming/live matches -> send Today.
+    // - If Today only has finished early-morning results and Tomorrow has matches -> send Today's results + Tomorrow's schedule.
+    // - If Today is empty and Tomorrow has matches -> send Tomorrow.
+    const todayUpcomingCount = todayMatches.filter((m) => !m.isFinished).length;
+    if (todayUpcomingCount > 0) {
       resolvedDay = "today";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
+      blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, todayMatches));
       totalMatches = todayMatches.length;
-      if (tomorrowMatches.length > 0) {
-        lines.push("");
-        lines.push(`_Ngày mai (${formatVnDateHuman(tomorrowStr)}) có thêm ${tomorrowMatches.length} trận sắp diễn ra._`);
-      }
+    } else if (todayMatches.length > 0 && tomorrowMatches.length > 0) {
+      resolvedDay = "both";
+      blocks.push(...buildSectionBlocks("KẾT QUẢ HÔM NAY", todayStr, todayMatches));
+      blocks.push("━━━━━━━━━━━━━━━");
+      blocks.push(...buildSectionBlocks("LỊCH NGÀY MAI", tomorrowStr, tomorrowMatches));
+      totalMatches = todayMatches.length + tomorrowMatches.length;
     } else if (tomorrowMatches.length > 0) {
       resolvedDay = "tomorrow";
-      lines.push(`_Hôm nay (${formatVnDateHuman(todayStr)}) không có trận — tự động gửi lịch Ngày mai:_`);
-      lines.push("");
-      lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
+      blocks.push(...buildSectionBlocks("LỊCH NGÀY MAI", tomorrowStr, tomorrowMatches));
       totalMatches = tomorrowMatches.length;
+    } else if (todayMatches.length > 0) {
+      resolvedDay = "today";
+      blocks.push(...buildSectionBlocks("KẾT QUẢ HÔM NAY", todayStr, todayMatches));
+      totalMatches = todayMatches.length;
     } else {
       resolvedDay = "empty";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, []));
+      blocks.push(...buildSectionBlocks("HÔM NAY", todayStr, []));
       totalMatches = 0;
     }
   }
 
-  lines.push("");
-  lines.push("_Phạm vi: Ngoại Hạng Anh + Barca, Real Madrid, Como, Lazio, Inter Milan, AC Milan · Tự động 07:00 VN_");
-
-  const fullText = lines.join("\n");
-  const chunks = chunkLinesForZalo(lines, 1850);
+  const fullText = blocks.join("\n\n");
+  const chunks = chunkBlocksForZalo(blocks, 1850);
 
   return {
     dayMode,
@@ -517,6 +548,7 @@ async function sendZaloMessage({ botToken, chatId, text, apiMode = "bot" }) {
       .replace(/\{(?:red|green|orange|yellow|big|underline)\}/g, "")
       .replace(/\{\/(?:red|green|orange|yellow|big|underline)\}/g, "")
       .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/_(.*?)_/g, "$1")
       .replace(/^#+\s*/gm, "");
     const resp = await fetch("https://openapi.zalo.me/v3.0/oa/message/cs", {
       method: "POST",

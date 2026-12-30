@@ -895,6 +895,40 @@ window.WH_APP = (() => {
     }
   }
 
+  function formatZaloPreviewHtml(rawText) {
+    const esc = (s) =>
+      String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const applyInline = (line) =>
+      esc(line)
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/_(.*?)_/g, "<em>$1</em>")
+        .replace(/\{red\}(.*?)\{\/red\}/g, '<span class="zp-red">$1</span>')
+        .replace(/\{orange\}(.*?)\{\/orange\}/g, '<span class="zp-orange">$1</span>')
+        .replace(/\{green\}(.*?)\{\/green\}/g, '<span class="zp-green">$1</span>')
+        .replace(/\{yellow\}(.*?)\{\/yellow\}/g, '<span class="zp-yellow">$1</span>')
+        .replace(/\{big\}(.*?)\{\/big\}/g, '<span class="zp-big">$1</span>');
+
+    return String(rawText || "")
+      .split("\n")
+      .map((line) => {
+        if (!line.trim()) return '<div class="zp-gap"></div>';
+        if (/^#\s+/.test(line)) {
+          return `<div class="zp-h1">${applyInline(line.replace(/^#+\s+/, ""))}</div>`;
+        }
+        if (/^━+$/.test(line.trim())) {
+          return '<hr class="zp-divider" />';
+        }
+        if (line.startsWith("  ")) {
+          return `<div class="zp-sub">${applyInline(line.trim())}</div>`;
+        }
+        return `<div class="zp-line">${applyInline(line)}</div>`;
+      })
+      .join("");
+  }
+
   async function previewZaloDigest() {
     const pre = el("zalo-preview-text");
     const meta = el("zalo-preview-meta");
@@ -904,7 +938,7 @@ window.WH_APP = (() => {
       const resp = await fetch(`/api/zalo-notify?preview=1&day=${encodeURIComponent(dayMode)}`);
       const data = await resp.json();
       if (!data?.ok) throw new Error(data?.error || "Không thể tạo bản xem trước");
-      if (pre) pre.textContent = data.fullText || "";
+      if (pre) pre.innerHTML = formatZaloPreviewHtml(data.fullText || "");
       if (meta) {
         meta.textContent = `${data.totalMatches} trận · ${data.fullText.length} ký tự (${data.chunks?.length || 1} tin)`;
       }
