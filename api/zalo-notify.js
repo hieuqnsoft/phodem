@@ -136,6 +136,12 @@ function toVietnamDateKey(isoStr) {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
+function getVietnamHour(isoStr) {
+  const ts = Date.parse(isoStr);
+  if (!Number.isFinite(ts)) return -1;
+  return new Date(ts + VN_OFFSET_MS).getUTCHours();
+}
+
 function formatVnTime(isoStr) {
   const ts = Date.parse(isoStr);
   if (!Number.isFinite(ts)) return "--:--";
@@ -148,6 +154,11 @@ const VN_WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 function formatVnDateHuman(dateStr) {
   const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : dateStr;
+}
+
+function formatVnDayMonth(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}` : dateStr;
 }
 
 function formatVnShortDate(dateStr) {
@@ -366,42 +377,70 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
   }
 }
 
-async function fetchMatchesForVnDate(dateStr) {
-  const currYmd = shiftYmd(dateStr, 0);
-  const prevYmd = shiftYmd(dateStr, -1);
+function sortMatches(list) {
+  return [...list].sort((a, b) => a.leaguePriority - b.leaguePriority || a.timestamp - b.timestamp);
+}
 
-  const results = await Promise.all(
+/**
+ * Single deduplicated ESPN fetch across [yesterday, today, tomorrow] UTC windows.
+ * Covers:
+ *   - yesterdayStr 12:00-23:59 VN (tối hôm qua)
+ *   - todayStr     00:00-23:59 VN (rạng sáng nay + cả ngày hôm nay)
+ *   - tomorrowStr  00:00-23:59 VN (rạng sáng mai + ngày mai)
+ */
+async function fetchMatchesWindow(yesterdayStr, todayStr, tomorrowStr, includeTomorrow = true) {
+  const ymdSet = new Set([shiftYmd(yesterdayStr, 0), shiftYmd(todayStr, 0)]);
+  if (includeTomorrow) ymdSet.add(shiftYmd(tomorrowStr, 0));
+  const ymds = Array.from(ymdSet);
+
+  const perLeague = await Promise.all(
     NOTIFY_LEAGUES.map(async (league) => {
-      const [prev, curr] = await Promise.all([
-        fetchEspnLeagueDay(league, prevYmd),
-        fetchEspnLeagueDay(league, currYmd),
-      ]);
+      const batches = await Promise.all(ymds.map((ymd) => fetchEspnLeagueDay(league, ymd)));
       const seen = new Set();
-      const out = [];
-      [...prev, ...curr].forEach((m) => {
+      const merged = [];
+      batches.flat().forEach((m) => {
         if (seen.has(m.id)) return;
         seen.add(m.id);
-        if (toVietnamDateKey(m.dateIso) === dateStr) out.push(m);
+        merged.push(m);
       });
-      return out;
+      return merged;
     })
   );
 
-  return results
-    .flat()
-    .sort((a, b) => a.leaguePriority - b.leaguePriority || a.timestamp - b.timestamp);
+  const yesterdayEveningResults = [];
+  const todayMatches = [];
+  const tomorrowMatches = [];
+
+  perLeague.flat().forEach((m) => {
+    const vnKey = toVietnamDateKey(m.dateIso);
+    const vnHour = getVietnamHour(m.dateIso);
+    if (vnKey === yesterdayStr && m.isFinished && vnHour >= 12) {
+      yesterdayEveningResults.push({ ...m, isYesterday: true, vnDateKey: yesterdayStr });
+    } else if (vnKey === todayStr) {
+      todayMatches.push({ ...m, isYesterday: false, vnDateKey: todayStr });
+    } else if (includeTomorrow && vnKey === tomorrowStr) {
+      tomorrowMatches.push({ ...m, isYesterday: false, vnDateKey: tomorrowStr });
+    }
+  });
+
+  return {
+    yesterdayEveningResults: sortMatches(yesterdayEveningResults),
+    todayMatches: sortMatches(todayMatches),
+    tomorrowMatches: sortMatches(tomorrowMatches),
+  };
 }
 
-function buildSectionLines(label, dateStr, matches) {
+function buildSectionLines(section) {
   const lines = [];
-  lines.push(`**${label} (${formatVnDateHuman(dateStr)}) — ${matches.length} trận**`);
-  if (matches.length === 0) {
+  const header = section.textTitle || `${section.label} (${formatVnDateHuman(section.dateStr)})`;
+  lines.push(`**${header} — ${section.matches.length} trận**`);
+  if (section.matches.length === 0) {
     lines.push("- Không có trận đấu nào thuộc các giải theo dõi.");
     return lines;
   }
 
   const byLeague = new Map();
-  matches.forEach((m) => {
+  section.matches.forEach((m) => {
     if (!byLeague.has(m.leagueKey)) {
       byLeague.set(m.leagueKey, { name: m.leagueName, priority: m.leaguePriority, items: [] });
     }
@@ -414,10 +453,11 @@ function buildSectionLines(label, dateStr, matches) {
     lines.push(`**${g.name} (${g.items.length})**`);
     g.items.forEach((m) => {
       const t = formatVnTime(m.dateIso);
+      const dayTag = m.isYesterday && m.vnDateKey ? `${formatVnDayMonth(m.vnDateKey)} ` : "";
       const isMu = /man utd|manchester united/i.test(`${m.home} ${m.away}`);
       const muMark = isMu ? " {red}[MU]{/red}" : "";
       if (m.isFinished) {
-        lines.push(`- ${t} (FT) **${m.home} ${m.homeScore}-${m.awayScore} ${m.away}**${muMark}`);
+        lines.push(`- ${dayTag}${t} (FT) **${m.home} ${m.homeScore}-${m.awayScore} ${m.away}**${muMark}`);
       } else if (m.isLive) {
         lines.push(`- {red}LIVE{/red} **${m.home} ${m.homeScore ?? 0}-${m.awayScore ?? 0} ${m.away}**${muMark}`);
       } else {
@@ -448,93 +488,212 @@ function chunkLinesForZalo(lines, maxLen = 1850) {
   return chunks;
 }
 
-async function buildDailyDigest(dayMode = "auto") {
-  const todayStr = getVietnamDateStr(0);
-  const tomorrowStr = getVietnamDateStr(1);
+function buildResultsSectionMeta(yesterdayEveningResults, todayFinished, yesterdayStr, todayStr) {
+  const combined = sortMatches([...yesterdayEveningResults, ...todayFinished]);
+  const hasYesterday = yesterdayEveningResults.length > 0;
+  const hasToday = todayFinished.length > 0;
 
-  let todayMatches = [];
-  let tomorrowMatches = [];
-
-  if (dayMode === "today") {
-    todayMatches = await fetchMatchesForVnDate(todayStr);
-  } else if (dayMode === "tomorrow") {
-    tomorrowMatches = await fetchMatchesForVnDate(tomorrowStr);
-  } else {
-    [todayMatches, tomorrowMatches] = await Promise.all([
-      fetchMatchesForVnDate(todayStr),
-      fetchMatchesForVnDate(tomorrowStr),
-    ]);
+  if (hasYesterday && hasToday) {
+    return {
+      badge: "KẾT QUẢ",
+      label: "TỐI QUA & SÁNG NAY",
+      title: `KẾT QUẢ · TỐI ${formatVnDayMonth(yesterdayStr)} – SÁNG ${formatVnDayMonth(todayStr)}`,
+      textTitle: `KẾT QUẢ TỐI ${formatVnDayMonth(yesterdayStr)} & SÁNG ${formatVnDayMonth(todayStr)}`,
+      dateStr: todayStr,
+      matches: combined,
+    };
   }
+  if (hasYesterday) {
+    return {
+      badge: "KẾT QUẢ",
+      label: "TỐI QUA",
+      title: `KẾT QUẢ · TỐI QUA (${formatVnShortDate(yesterdayStr)})`,
+      textTitle: `KẾT QUẢ TỐI QUA (${formatVnDateHuman(yesterdayStr)})`,
+      dateStr: yesterdayStr,
+      matches: combined,
+    };
+  }
+  return {
+    badge: "KẾT QUẢ",
+    label: "HÔM NAY",
+    title: `KẾT QUẢ · ${formatVnShortDate(todayStr)}`,
+    textTitle: `KẾT QUẢ HÔM NAY (${formatVnDateHuman(todayStr)})`,
+    dateStr: todayStr,
+    matches: combined,
+  };
+}
 
-  const lines = [];
+function getBaseVnDateStr(baseDateOverride, offsetDays) {
+  if (baseDateOverride && /^\d{4}-\d{2}-\d{2}$/.test(baseDateOverride)) {
+    const m = baseDateOverride.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const utc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + offsetDays));
+    return `${utc.getUTCFullYear()}-${String(utc.getUTCMonth() + 1).padStart(2, "0")}-${String(utc.getUTCDate()).padStart(2, "0")}`;
+  }
+  return getVietnamDateStr(offsetDays);
+}
+
+async function buildDailyDigest(dayMode = "auto", baseDateOverride = "") {
+  const yesterdayStr = getBaseVnDateStr(baseDateOverride, -1);
+  const todayStr = getBaseVnDateStr(baseDateOverride, 0);
+  const tomorrowStr = getBaseVnDateStr(baseDateOverride, 1);
+
+  const includeTomorrow = dayMode !== "today";
+  const { yesterdayEveningResults, todayMatches, tomorrowMatches } = await fetchMatchesWindow(
+    yesterdayStr,
+    todayStr,
+    tomorrowStr,
+    includeTomorrow
+  );
+
+  const todayFinished = todayMatches.filter((m) => m.isFinished);
+  const todayUpcoming = todayMatches.filter((m) => !m.isFinished);
+  const recentResults = sortMatches([...yesterdayEveningResults, ...todayFinished]);
+  const tomorrowUpcoming = tomorrowMatches.filter((m) => !m.isFinished);
+  const tomorrowEarlyUpcoming = tomorrowUpcoming.filter((m) => {
+    const hr = getVietnamHour(m.dateIso);
+    return hr >= 0 && hr < 12;
+  });
+
   const sections = [];
   let resolvedDay = dayMode;
-  let totalMatches = 0;
 
   if (dayMode === "today") {
-    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-    sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
-    totalMatches = todayMatches.length;
+    if (recentResults.length > 0) {
+      sections.push(buildResultsSectionMeta(yesterdayEveningResults, todayFinished, yesterdayStr, todayStr));
+    }
+    if (todayUpcoming.length > 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "HÔM NAY",
+        title: `LỊCH THI ĐẤU · HÔM NAY (${formatVnShortDate(todayStr)})`,
+        textTitle: `LỊCH THI ĐẤU HÔM NAY (${formatVnDateHuman(todayStr)})`,
+        dateStr: todayStr,
+        matches: todayUpcoming,
+      });
+    }
+    if (sections.length === 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "HÔM NAY",
+        title: `HÔM NAY · ${formatVnShortDate(todayStr)}`,
+        textTitle: `HÔM NAY (${formatVnDateHuman(todayStr)})`,
+        dateStr: todayStr,
+        matches: [],
+      });
+    }
   } else if (dayMode === "tomorrow") {
-    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
-    sections.push({ label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
-    totalMatches = tomorrowMatches.length;
+    sections.push({
+      badge: "LỊCH THI ĐẤU",
+      label: "NGÀY MAI",
+      title: `LỊCH THI ĐẤU · NGÀY MAI (${formatVnShortDate(tomorrowStr)})`,
+      textTitle: `NGÀY MAI (${formatVnDateHuman(tomorrowStr)})`,
+      dateStr: tomorrowStr,
+      matches: tomorrowMatches,
+    });
   } else if (dayMode === "both") {
-    lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-    lines.push("");
-    lines.push("---");
-    lines.push("");
-    lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
-    sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
-    sections.push({ label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
-    totalMatches = todayMatches.length + tomorrowMatches.length;
+    if (recentResults.length > 0) {
+      sections.push(buildResultsSectionMeta(yesterdayEveningResults, todayFinished, yesterdayStr, todayStr));
+    }
+    if (todayUpcoming.length > 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "HÔM NAY",
+        title: `LỊCH THI ĐẤU · HÔM NAY (${formatVnShortDate(todayStr)})`,
+        textTitle: `LỊCH THI ĐẤU HÔM NAY (${formatVnDateHuman(todayStr)})`,
+        dateStr: todayStr,
+        matches: todayUpcoming,
+      });
+    }
+    if (tomorrowMatches.length > 0 || sections.length === 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "NGÀY MAI",
+        title: `LỊCH THI ĐẤU · NGÀY MAI (${formatVnShortDate(tomorrowStr)})`,
+        textTitle: `NGÀY MAI (${formatVnDateHuman(tomorrowStr)})`,
+        dateStr: tomorrowStr,
+        matches: tomorrowMatches,
+      });
+    }
   } else {
-    // Smart "auto" mode:
-    // - If Today still has upcoming/live matches -> send Today.
-    // - If Today only has finished results and Tomorrow has upcoming matches -> send Today's results + Tomorrow's schedule.
-    // - If Today has 0 matches and Tomorrow has matches -> send Tomorrow.
-    const todayUpcomingCount = todayMatches.filter((m) => !m.isFinished).length;
-    if (todayUpcomingCount > 0) {
-      resolvedDay = "today";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-      sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
-      totalMatches = todayMatches.length;
-    } else if (todayMatches.length > 0 && tomorrowMatches.length > 0) {
-      resolvedDay = "both";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-      lines.push("");
-      lines.push("---");
-      lines.push("");
-      lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
-      sections.push({ badge: "KẾT QUẢ", label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
-      sections.push({ badge: "LỊCH THI ĐẤU", label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
-      totalMatches = todayMatches.length + tomorrowMatches.length;
-    } else if (tomorrowMatches.length > 0) {
-      resolvedDay = "tomorrow";
-      lines.push(...buildSectionLines("NGÀY MAI", tomorrowStr, tomorrowMatches));
-      sections.push({ badge: "LỊCH THI ĐẤU", label: "NGÀY MAI", dateStr: tomorrowStr, matches: tomorrowMatches });
-      totalMatches = tomorrowMatches.length;
-    } else if (todayMatches.length > 0) {
-      resolvedDay = "today";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, todayMatches));
-      sections.push({ badge: "KẾT QUẢ", label: "HÔM NAY", dateStr: todayStr, matches: todayMatches });
-      totalMatches = todayMatches.length;
-    } else {
+    // Smart "auto" mode (designed for 06:00 AM VN daily digest):
+    // 1. Always include finished results from yesterday afternoon/evening (>=12:00 VN) + early this morning.
+    // 2. Include today's upcoming matches (plus tonight's late-night / early-tomorrow <12:00 VN matches if any).
+    // 3. If today has no upcoming matches and tomorrow has matches, include tomorrow's schedule.
+    if (recentResults.length > 0) {
+      sections.push(buildResultsSectionMeta(yesterdayEveningResults, todayFinished, yesterdayStr, todayStr));
+    }
+    if (todayUpcoming.length > 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "HÔM NAY",
+        title: `LỊCH THI ĐẤU · HÔM NAY (${formatVnShortDate(todayStr)})`,
+        textTitle: `LỊCH THI ĐẤU HÔM NAY (${formatVnDateHuman(todayStr)})`,
+        dateStr: todayStr,
+        matches: todayUpcoming,
+      });
+      if (tomorrowEarlyUpcoming.length > 0) {
+        sections.push({
+          badge: "LỊCH THI ĐẤU",
+          label: "RẠNG SÁNG MAI",
+          title: `LỊCH THI ĐẤU · RẠNG SÁNG ${formatVnDayMonth(tomorrowStr)}`,
+          textTitle: `RẠNG SÁNG MAI (${formatVnDateHuman(tomorrowStr)})`,
+          dateStr: tomorrowStr,
+          matches: tomorrowEarlyUpcoming,
+        });
+      }
+    } else if (tomorrowUpcoming.length > 0) {
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "NGÀY MAI",
+        title: `LỊCH THI ĐẤU · NGÀY MAI (${formatVnShortDate(tomorrowStr)})`,
+        textTitle: `NGÀY MAI (${formatVnDateHuman(tomorrowStr)})`,
+        dateStr: tomorrowStr,
+        matches: tomorrowUpcoming,
+      });
+    }
+
+    if (sections.length === 0) {
       resolvedDay = "empty";
-      lines.push(...buildSectionLines("HÔM NAY", todayStr, []));
-      sections.push({ label: "HÔM NAY", dateStr: todayStr, matches: [] });
-      totalMatches = 0;
+      sections.push({
+        badge: "LỊCH THI ĐẤU",
+        label: "HÔM NAY",
+        title: `HÔM NAY · ${formatVnShortDate(todayStr)}`,
+        textTitle: `HÔM NAY (${formatVnDateHuman(todayStr)})`,
+        dateStr: todayStr,
+        matches: [],
+      });
+    } else if (recentResults.length > 0 && (todayUpcoming.length > 0 || tomorrowUpcoming.length > 0)) {
+      resolvedDay = "results_and_schedule";
+    } else if (recentResults.length > 0) {
+      resolvedDay = "results";
+    } else if (todayUpcoming.length > 0) {
+      resolvedDay = "today";
+    } else {
+      resolvedDay = "tomorrow";
     }
   }
 
+  const lines = [];
+  sections.forEach((sec, idx) => {
+    if (idx > 0) {
+      lines.push("");
+      lines.push("---");
+      lines.push("");
+    }
+    lines.push(...buildSectionLines(sec));
+  });
+
+  const totalMatches = sections.reduce((acc, s) => acc + s.matches.length, 0);
   const fullText = lines.join("\n");
   const chunks = chunkLinesForZalo(lines, 1850);
 
   return {
     dayMode,
     resolvedDay,
+    yesterdayStr,
     todayStr,
     tomorrowStr,
+    yesterdayEveningCount: yesterdayEveningResults.length,
     todayCount: todayMatches.length,
     tomorrowCount: tomorrowMatches.length,
     totalMatches,
@@ -713,8 +872,9 @@ export default async function handler(req, res) {
     const dayMode = ["auto", "today", "tomorrow", "both"].includes(String(req.query.day || ""))
       ? String(req.query.day)
       : process.env.ZALO_TARGET_DAY || "auto";
+    const dateOverride = String(req.query.date || "").trim();
     try {
-      const digest = await buildDailyDigest(dayMode);
+      const digest = await buildDailyDigest(dayMode, dateOverride);
       const pngBuffer = await renderDigestPng(digest);
       res.setHeader("Content-Type", "image/png");
       res.setHeader("Content-Disposition", `inline; filename="lich-thi-dau-${digest.todayStr}.png"`);
@@ -752,7 +912,8 @@ export default async function handler(req, res) {
     const dayMode = ["auto", "today", "tomorrow", "both"].includes(String(req.query.day || ""))
       ? String(req.query.day)
       : process.env.ZALO_TARGET_DAY || "auto";
-    const digest = await buildDailyDigest(dayMode);
+    const dateOverride = String(req.query.date || "").trim();
+    const digest = await buildDailyDigest(dayMode, dateOverride);
     return res.status(200).json({ ok: true, preview: true, ...digest });
   }
 

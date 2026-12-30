@@ -1,8 +1,10 @@
 /**
- * Server-side PNG Schedule & Results Card Renderer for Zalo Bot (sendPhoto)
+ * Server-side High-Contrast Mobile-First PNG Schedule & Results Card Renderer for Zalo Bot (sendPhoto)
  *
- * Uses Satori (Flexbox -> SVG) + @resvg/resvg-js (SVG -> 1.5x crisp PNG)
- * with bundled Be Vietnam Pro TTF fonts for 100% Vietnamese diacritic rendering.
+ * Designed specifically for crisp readability inside Zalo mobile chat bubbles without zooming:
+ *  - Compact 580px logical width rendered at 2x Retina (1160px PNG)
+ *  - Large 18-19px bold team names, 22px bold centered score badges, 14.5px high-contrast odds chips
+ *  - Bundled Be Vietnam Pro TTF fonts for 100% Vietnamese diacritic accuracy
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -35,7 +37,9 @@ function h(type, style, children) {
   const props = {};
   if (style) props.style = style;
   if (children !== undefined && children !== null) {
-    props.children = Array.isArray(children) ? children.filter((c) => c !== null && c !== undefined && c !== false) : children;
+    props.children = Array.isArray(children)
+      ? children.filter((c) => c !== null && c !== undefined && c !== false)
+      : children;
   }
   return { type, props };
 }
@@ -47,6 +51,11 @@ function formatVnTime(isoStr) {
   return `${String(vn.getUTCHours()).padStart(2, "0")}:${String(vn.getUTCMinutes()).padStart(2, "0")}`;
 }
 
+function formatVnDayMonth(dateStr) {
+  const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}` : dateStr;
+}
+
 function formatVnDateLabel(dateStr) {
   const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return dateStr;
@@ -54,8 +63,12 @@ function formatVnDateLabel(dateStr) {
   return `${VN_WEEKDAYS[utc.getUTCDay()]}, ${m[3]}/${m[2]}/${m[1]}`;
 }
 
+function isManUtdName(name) {
+  return /man utd|manchester united/i.test(String(name || ""));
+}
+
 function isManUtdMatch(m) {
-  return /man utd|manchester united/i.test(`${m.home} ${m.away}`);
+  return isManUtdName(m.home) || isManUtdName(m.away);
 }
 
 function muBadge() {
@@ -68,9 +81,9 @@ function muBadge() {
       padding: "2px 6px",
       borderRadius: 5,
       backgroundColor: "#fee2e2",
-      border: "1px solid #fca5a5",
+      border: "1.5px solid #f87171",
       color: "#b91c1c",
-      fontSize: 10.5,
+      fontSize: 11,
       fontWeight: 700,
       letterSpacing: "0.02em",
       flexShrink: 0,
@@ -79,12 +92,16 @@ function muBadge() {
   );
 }
 
-function renderFinishedRow(m, isLast) {
+function renderFinishedRow(m, idx, isLast) {
   const hs = Number(m.homeScore);
   const as = Number(m.awayScore);
   const homeWin = Number.isFinite(hs) && Number.isFinite(as) && hs > as;
   const awayWin = Number.isFinite(hs) && Number.isFinite(as) && as > hs;
   const hasMu = isManUtdMatch(m);
+  const homeIsMu = isManUtdName(m.home);
+  const awayIsMu = isManUtdName(m.away);
+
+  const rowBg = hasMu ? "#fff5f5" : idx % 2 === 1 ? "#f8fafc" : "#ffffff";
 
   return h(
     "div",
@@ -92,30 +109,46 @@ function renderFinishedRow(m, isLast) {
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
-      padding: "11px 16px",
-      borderBottom: isLast ? "none" : "1px solid #f1f5f9",
-      backgroundColor: hasMu ? "#fffbfb" : "#ffffff",
+      padding: "13px 14px",
+      borderBottom: isLast ? "none" : "1px solid #e2e8f0",
+      backgroundColor: rowBg,
+      gap: 10,
     },
     [
-      // Left: Time + FT badge
+      // Compact left column: Time (+ short date if yesterday evening) stacked over FT badge
       h(
         "div",
         {
           display: "flex",
-          flexDirection: "row",
+          flexDirection: "column",
           alignItems: "center",
-          width: 98,
-          gap: 7,
+          justifyContent: "center",
+          width: 56,
+          gap: 3,
           flexShrink: 0,
         },
         [
+          m.isYesterday && m.vnDateKey
+            ? h(
+                "div",
+                {
+                  display: "flex",
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: "#64748b",
+                  lineHeight: 1,
+                },
+                formatVnDayMonth(m.vnDateKey)
+              )
+            : null,
           h(
             "div",
             {
               display: "flex",
               fontSize: 13,
-              fontWeight: 600,
-              color: "#64748b",
+              fontWeight: 700,
+              color: "#475569",
+              lineHeight: 1.1,
             },
             formatVnTime(m.dateIso)
           ),
@@ -131,13 +164,14 @@ function renderFinishedRow(m, isLast) {
               color: "#15803d",
               fontSize: 10.5,
               fontWeight: 700,
+              lineHeight: 1.1,
             },
             "FT"
           ),
         ]
       ),
 
-      // Center: Home [score] Away
+      // Main scoreboard: Home [ SCORE ] Away
       h(
         "div",
         {
@@ -146,89 +180,116 @@ function renderFinishedRow(m, isLast) {
           alignItems: "center",
           justifyContent: "center",
           flex: 1,
-          gap: 12,
+          gap: 10,
         },
         [
+          // Home side (right-aligned)
           h(
             "div",
             {
               display: "flex",
               flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
               justifyContent: "flex-end",
-              textAlign: "right",
-              fontSize: 15,
-              fontWeight: homeWin ? 700 : 600,
-              color: homeWin ? "#0f172a" : awayWin ? "#64748b" : "#1e293b",
+              gap: 6,
             },
-            m.home
+            [
+              homeIsMu ? muBadge() : null,
+              h(
+                "div",
+                {
+                  display: "flex",
+                  textAlign: "right",
+                  justifyContent: "flex-end",
+                  fontSize: 17.5,
+                  fontWeight: homeWin ? 700 : 600,
+                  color: homeWin ? "#0f172a" : awayWin ? "#64748b" : "#1e293b",
+                  lineHeight: 1.2,
+                },
+                m.home
+              ),
+            ]
           ),
+
+          // Big bold score pill
           h(
             "div",
             {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 66,
-              padding: "4px 12px",
-              borderRadius: 8,
+              minWidth: 82,
+              padding: "6px 12px",
+              borderRadius: 10,
               backgroundColor: "#0f172a",
               color: "#ffffff",
-              fontSize: 15,
+              fontSize: 21,
               fontWeight: 700,
-              letterSpacing: "0.03em",
+              letterSpacing: "0.04em",
+              lineHeight: 1.1,
+              flexShrink: 0,
             },
             `${m.homeScore ?? 0} - ${m.awayScore ?? 0}`
           ),
+
+          // Away side (left-aligned)
           h(
             "div",
             {
               display: "flex",
               flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
               justifyContent: "flex-start",
-              textAlign: "left",
-              fontSize: 15,
-              fontWeight: awayWin ? 700 : 600,
-              color: awayWin ? "#0f172a" : homeWin ? "#64748b" : "#1e293b",
+              gap: 6,
             },
-            m.away
+            [
+              h(
+                "div",
+                {
+                  display: "flex",
+                  textAlign: "left",
+                  justifyContent: "flex-start",
+                  fontSize: 17.5,
+                  fontWeight: awayWin ? 700 : 600,
+                  color: awayWin ? "#0f172a" : homeWin ? "#64748b" : "#1e293b",
+                  lineHeight: 1.2,
+                },
+                m.away
+              ),
+              awayIsMu ? muBadge() : null,
+            ]
           ),
         ]
-      ),
-
-      // Right balanced slot matching left 98px column so score pill is centered
-      h(
-        "div",
-        {
-          display: "flex",
-          width: 98,
-          justifyContent: "flex-end",
-          flexShrink: 0,
-        },
-        hasMu ? [muBadge()] : []
       ),
     ]
   );
 }
 
 function renderLiveRow(m, isLast) {
-  const hasMu = isManUtdMatch(m);
+  const homeIsMu = isManUtdName(m.home);
+  const awayIsMu = isManUtdName(m.away);
+
   return h(
     "div",
     {
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
-      padding: "11px 16px",
-      borderBottom: isLast ? "none" : "1px solid #f1f5f9",
+      padding: "13px 14px",
+      borderBottom: isLast ? "none" : "1px solid #fecaca",
       backgroundColor: "#fef2f2",
+      gap: 10,
     },
     [
       h(
         "div",
         {
           display: "flex",
-          width: 98,
+          width: 56,
           alignItems: "center",
+          justifyContent: "center",
           flexShrink: 0,
         },
         [
@@ -236,11 +297,11 @@ function renderLiveRow(m, isLast) {
             "div",
             {
               display: "flex",
-              padding: "3px 8px",
+              padding: "4px 8px",
               borderRadius: 6,
               backgroundColor: "#dc2626",
               color: "#ffffff",
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: 700,
             },
             "LIVE"
@@ -255,7 +316,7 @@ function renderLiveRow(m, isLast) {
           alignItems: "center",
           justifyContent: "center",
           flex: 1,
-          gap: 12,
+          gap: 10,
         },
         [
           h(
@@ -263,12 +324,26 @@ function renderLiveRow(m, isLast) {
             {
               display: "flex",
               flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
               justifyContent: "flex-end",
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#0f172a",
+              gap: 6,
             },
-            m.home
+            [
+              homeIsMu ? muBadge() : null,
+              h(
+                "div",
+                {
+                  display: "flex",
+                  textAlign: "right",
+                  justifyContent: "flex-end",
+                  fontSize: 17.5,
+                  fontWeight: 700,
+                  color: "#0f172a",
+                },
+                m.home
+              ),
+            ]
           ),
           h(
             "div",
@@ -276,13 +351,15 @@ function renderLiveRow(m, isLast) {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 66,
-              padding: "4px 12px",
-              borderRadius: 8,
+              minWidth: 82,
+              padding: "6px 12px",
+              borderRadius: 10,
               backgroundColor: "#dc2626",
               color: "#ffffff",
-              fontSize: 15,
+              fontSize: 21,
               fontWeight: 700,
+              letterSpacing: "0.04em",
+              flexShrink: 0,
             },
             `${m.homeScore ?? 0} - ${m.awayScore ?? 0}`
           ),
@@ -291,31 +368,36 @@ function renderLiveRow(m, isLast) {
             {
               display: "flex",
               flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
               justifyContent: "flex-start",
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#0f172a",
+              gap: 6,
             },
-            m.away
+            [
+              h(
+                "div",
+                {
+                  display: "flex",
+                  textAlign: "left",
+                  justifyContent: "flex-start",
+                  fontSize: 17.5,
+                  fontWeight: 700,
+                  color: "#0f172a",
+                },
+                m.away
+              ),
+              awayIsMu ? muBadge() : null,
+            ]
           ),
         ]
-      ),
-      h(
-        "div",
-        {
-          display: "flex",
-          width: 98,
-          justifyContent: "flex-end",
-          flexShrink: 0,
-        },
-        hasMu ? [muBadge()] : []
       ),
     ]
   );
 }
 
-function renderUpcomingRow(m, isLast) {
+function renderUpcomingRow(m, idx, isLast) {
   const hasMu = isManUtdMatch(m);
+  const rowBg = hasMu ? "#fff5f5" : idx % 2 === 1 ? "#f8fafc" : "#ffffff";
   const oddsChips = [];
 
   if (m.ahLabel) {
@@ -326,13 +408,13 @@ function renderUpcomingRow(m, isLast) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          minWidth: 108,
-          padding: "5px 9px",
-          borderRadius: 7,
+          minWidth: 132,
+          padding: "5px 12px",
+          borderRadius: 8,
           backgroundColor: "#f1f5f9",
-          border: "1px solid #cbd5e1",
+          border: "1.5px solid #cbd5e1",
           color: "#0f172a",
-          fontSize: 12.5,
+          fontSize: 14.5,
           fontWeight: 700,
         },
         `Chấp ${m.ahLabel}`
@@ -347,13 +429,13 @@ function renderUpcomingRow(m, isLast) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          minWidth: 88,
-          padding: "5px 9px",
-          borderRadius: 7,
+          minWidth: 108,
+          padding: "5px 12px",
+          borderRadius: 8,
           backgroundColor: "#ecfdf5",
-          border: "1px solid #a7f3d0",
+          border: "1.5px solid #6ee7b7",
           color: "#065f46",
-          fontSize: 12.5,
+          fontSize: 14.5,
           fontWeight: 700,
         },
         `T/X ${m.ouLabel}`
@@ -365,90 +447,99 @@ function renderUpcomingRow(m, isLast) {
     "div",
     {
       display: "flex",
-      flexDirection: "row",
-      alignItems: "center",
-      padding: "11px 16px",
-      borderBottom: isLast ? "none" : "1px solid #f1f5f9",
-      backgroundColor: hasMu ? "#fffbfb" : "#ffffff",
-      gap: 12,
+      flexDirection: "column",
+      padding: "13px 15px",
+      borderBottom: isLast ? "none" : "1px solid #e2e8f0",
+      backgroundColor: rowBg,
+      gap: 8,
     },
     [
-      // Kickoff time pill
-      h(
-        "div",
-        {
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 62,
-          padding: "5px 0",
-          borderRadius: 8,
-          backgroundColor: "#fff7ed",
-          border: "1px solid #fed7aa",
-          color: "#c2410c",
-          fontSize: 13.5,
-          fontWeight: 700,
-          flexShrink: 0,
-        },
-        formatVnTime(m.dateIso)
-      ),
-
-      // Match pairing
+      // Top line: Big kickoff time badge + large bold matchup
       h(
         "div",
         {
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          flex: 1,
-          gap: 7,
-          flexWrap: "wrap",
+          gap: 11,
         },
         [
           h(
             "div",
             {
               display: "flex",
-              fontSize: 15,
+              alignItems: "center",
+              justifyContent: "center",
+              minWidth: 68,
+              padding: "5px 10px",
+              borderRadius: 8,
+              backgroundColor: "#fff7ed",
+              border: "1.5px solid #fdba74",
+              color: "#c2410c",
+              fontSize: 16,
               fontWeight: 700,
-              color: "#0f172a",
+              flexShrink: 0,
             },
-            m.home
+            formatVnTime(m.dateIso)
           ),
           h(
             "div",
             {
               display: "flex",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#94a3b8",
+              flexDirection: "row",
+              alignItems: "center",
+              flex: 1,
+              gap: 8,
+              flexWrap: "wrap",
             },
-            "vs"
+            [
+              h(
+                "div",
+                {
+                  display: "flex",
+                  fontSize: 18.5,
+                  fontWeight: 700,
+                  color: "#0f172a",
+                  lineHeight: 1.2,
+                },
+                m.home
+              ),
+              h(
+                "div",
+                {
+                  display: "flex",
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: "#94a3b8",
+                },
+                "vs"
+              ),
+              h(
+                "div",
+                {
+                  display: "flex",
+                  fontSize: 18.5,
+                  fontWeight: 700,
+                  color: "#0f172a",
+                  lineHeight: 1.2,
+                },
+                m.away
+              ),
+              hasMu ? muBadge() : null,
+            ]
           ),
-          h(
-            "div",
-            {
-              display: "flex",
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#0f172a",
-            },
-            m.away
-          ),
-          hasMu ? muBadge() : null,
         ]
       ),
 
-      // Right: Calibrated AH & O/U odds chips
+      // Second line: Large high-contrast calibrated odds chips aligned under matchup
       h(
         "div",
         {
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "flex-end",
-          gap: 6,
-          flexShrink: 0,
+          paddingLeft: 79,
+          gap: 8,
         },
         oddsChips.length > 0
           ? oddsChips
@@ -457,11 +548,11 @@ function renderUpcomingRow(m, isLast) {
                 "div",
                 {
                   display: "flex",
-                  fontSize: 12,
+                  fontSize: 13.5,
                   color: "#94a3b8",
                   fontWeight: 600,
                 },
-                "Đang cập nhật kèo"
+                "Đang cập nhật tỷ lệ kèo"
               ),
             ]
       ),
@@ -471,9 +562,8 @@ function renderUpcomingRow(m, isLast) {
 
 function renderSectionCard(sec) {
   const isResultsOnly = sec.matches.length > 0 && sec.matches.every((m) => m.isFinished);
-  const accentBg = isResultsOnly ? "#15803d" : "#0f766e";
-  const badgeBg = isResultsOnly ? "#dcfce7" : "#ccfbf1";
-  const badgeText = isResultsOnly ? "#166534" : "#115e59";
+  const headerBg = isResultsOnly ? "#065f46" : "#0f766e";
+  const accentBar = isResultsOnly ? "#10b981" : "#14b8a6";
 
   // Group by league preserving priority order
   const byLeague = new Map();
@@ -492,10 +582,10 @@ function renderSectionCard(sec) {
         "div",
         {
           display: "flex",
-          padding: "20px 16px",
+          padding: "24px 16px",
           justifyContent: "center",
           color: "#64748b",
-          fontSize: 14,
+          fontSize: 15.5,
           fontWeight: 600,
         },
         "Không có trận đấu nào thuộc các giải theo dõi."
@@ -511,10 +601,9 @@ function renderSectionCard(sec) {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "8px 16px",
-            backgroundColor: "#f8fafc",
-            borderTop: "1px solid #e2e8f0",
-            borderBottom: "1px solid #e2e8f0",
+            padding: "9px 15px",
+            backgroundColor: "#f1f5f9",
+            borderBottom: "1px solid #cbd5e1",
           },
           [
             h(
@@ -528,18 +617,18 @@ function renderSectionCard(sec) {
               [
                 h("div", {
                   display: "flex",
-                  width: 4,
-                  height: 14,
-                  borderRadius: 2,
-                  backgroundColor: accentBg,
+                  width: 5,
+                  height: 16,
+                  borderRadius: 3,
+                  backgroundColor: accentBar,
                 }),
                 h(
                   "div",
                   {
                     display: "flex",
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: 700,
-                    color: "#334155",
+                    color: "#1e293b",
                     letterSpacing: "0.04em",
                     textTransform: "uppercase",
                   },
@@ -551,9 +640,9 @@ function renderSectionCard(sec) {
               "div",
               {
                 display: "flex",
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: 600,
-                color: "#64748b",
+                color: "#475569",
               },
               `${g.items.length} trận`
             ),
@@ -563,12 +652,16 @@ function renderSectionCard(sec) {
 
       g.items.forEach((m, idx) => {
         const isLast = idx === g.items.length - 1;
-        if (m.isFinished) leagueBlocks.push(renderFinishedRow(m, isLast));
+        if (m.isFinished) leagueBlocks.push(renderFinishedRow(m, idx, isLast));
         else if (m.isLive) leagueBlocks.push(renderLiveRow(m, isLast));
-        else leagueBlocks.push(renderUpcomingRow(m, isLast));
+        else leagueBlocks.push(renderUpcomingRow(m, idx, isLast));
       });
     });
   }
+
+  const titleText =
+    sec.title ||
+    `${sec.badge || (isResultsOnly ? "KẾT QUẢ" : "LỊCH THI ĐẤU")} · ${sec.label} (${formatVnDateLabel(sec.dateStr)})`;
 
   return h(
     "div",
@@ -576,12 +669,12 @@ function renderSectionCard(sec) {
       display: "flex",
       flexDirection: "column",
       backgroundColor: "#ffffff",
-      borderRadius: 14,
-      border: "1px solid #cbd5e1",
+      borderRadius: 16,
+      border: "1.5px solid #cbd5e1",
       overflow: "hidden",
     },
     [
-      // Section header
+      // Bold high-contrast section header bar
       h(
         "div",
         {
@@ -589,55 +682,33 @@ function renderSectionCard(sec) {
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "13px 16px",
-          backgroundColor: "#ffffff",
+          padding: "14px 16px",
+          backgroundColor: headerBg,
+          gap: 10,
         },
         [
           h(
             "div",
             {
               display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
+              fontSize: 18,
+              fontWeight: 700,
+              color: "#ffffff",
+              letterSpacing: "0.01em",
             },
-            [
-              h(
-                "div",
-                {
-                  display: "flex",
-                  padding: "4px 10px",
-                  borderRadius: 7,
-                  backgroundColor: accentBg,
-                  color: "#ffffff",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
-                },
-                sec.badge || (isResultsOnly ? "KẾT QUẢ" : "LỊCH THI ĐẤU")
-              ),
-              h(
-                "div",
-                {
-                  display: "flex",
-                  fontSize: 16.5,
-                  fontWeight: 700,
-                  color: "#0f172a",
-                },
-                `${sec.label} · ${formatVnDateLabel(sec.dateStr)}`
-              ),
-            ]
+            titleText
           ),
           h(
             "div",
             {
               display: "flex",
-              padding: "4px 10px",
+              padding: "4px 11px",
               borderRadius: 999,
-              backgroundColor: badgeBg,
-              color: badgeText,
-              fontSize: 12.5,
+              backgroundColor: "rgba(255, 255, 255, 0.2)",
+              color: "#ffffff",
+              fontSize: 13.5,
               fontWeight: 700,
+              flexShrink: 0,
             },
             `${sec.matches.length} trận`
           ),
@@ -649,7 +720,7 @@ function renderSectionCard(sec) {
 }
 
 /**
- * Render structured digest sections to a high-DPI PNG Buffer.
+ * Render structured digest sections to a crisp 2x Retina mobile-first PNG Buffer (1160px wide).
  * @param {object} digest - Result from buildDailyDigest() containing `sections`
  * @returns {Promise<Buffer>}
  */
@@ -660,24 +731,24 @@ export async function renderDigestPng(digest) {
     {
       display: "flex",
       flexDirection: "column",
-      width: 760,
-      padding: 18,
+      width: 580,
+      padding: 14,
       gap: 14,
-      backgroundColor: "#e2e8f0",
+      backgroundColor: "#dbe4ee",
       fontFamily: "Be Vietnam Pro",
     },
     sections.map((sec) => renderSectionCard(sec))
   );
 
   const svg = await satori(root, {
-    width: 760,
+    width: 580,
     fonts: loadFonts(),
   });
 
   const resvg = new Resvg(svg, {
     fitTo: {
       mode: "width",
-      value: 1140,
+      value: 1160,
     },
   });
   const pngData = resvg.render();
