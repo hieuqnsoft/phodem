@@ -602,12 +602,21 @@ async function sendZaloPhoto({ botToken, chatId, pngBuffer, caption = "" }) {
   if (caption) {
     form.append("caption", caption.slice(0, 2000));
   }
-  const resp = await fetch(url, {
-    method: "POST",
-    body: form,
-  });
-  const data = await resp.json().catch(() => ({ ok: false, description: `HTTP ${resp.status}` }));
-  return { ok: Boolean(data.ok), httpStatus: resp.status, data };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      body: form,
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    const data = await resp.json().catch(() => ({ ok: false, description: `HTTP ${resp.status}` }));
+    return { ok: Boolean(data.ok), httpStatus: resp.status, data };
+  } catch (err) {
+    clearTimeout(timer);
+    return { ok: false, httpStatus: 0, data: { ok: false, description: err?.message || "Network error" } };
+  }
 }
 
 async function sendDigestToRecipients({ botToken, chatIds, digest, apiMode, sendMode = "image" }) {
@@ -720,14 +729,18 @@ export default async function handler(req, res) {
 
   // 1. Status check (no secrets exposed)
   if (method === "GET" && String(req.query.status || "") === "1") {
+    const now = new Date();
+    const vnNow = new Date(now.getTime() + VN_OFFSET_MS);
     return res.status(200).json({
       ok: true,
       cronScheduleUtc: "0 23 * * *",
       cronScheduleVn: "06:00 hàng ngày (Asia/Ho_Chi_Minh)",
+      serverTimeVn: `${getVietnamDateStr(0)} ${String(vnNow.getUTCHours()).padStart(2, "0")}:${String(vnNow.getUTCMinutes()).padStart(2, "0")} VN`,
       skipWhenEmpty: String(process.env.ZALO_SKIP_EMPTY ?? "1") !== "0",
       configured: Boolean(process.env.ZALO_BOT_TOKEN && process.env.ZALO_CHAT_ID),
       hasToken: Boolean(process.env.ZALO_BOT_TOKEN),
       hasChatId: Boolean(process.env.ZALO_CHAT_ID),
+      hasCronSecret: Boolean(process.env.CRON_SECRET),
       defaultDayMode: process.env.ZALO_TARGET_DAY || "auto",
       defaultSendMode: process.env.ZALO_SEND_MODE === "text" ? "text" : "image",
       defaultApiMode: process.env.ZALO_API_MODE || "bot",

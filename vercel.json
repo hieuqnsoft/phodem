@@ -17,7 +17,8 @@
   ],
   "functions": {
     "api/zalo-notify.js": {
-      "includeFiles": "api/_assets/**"
+      "includeFiles": "api/_assets/**",
+      "maxDuration": 30
     }
   },
   "crons": [
@@ -33,6 +34,15 @@
         {
           "key": "Cache-Control",
           "value": "s-maxage=60, stale-while-revalidate=300"
+        }
+      ]
+    },
+    {
+      "source": "/api/zalo-notify",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
         }
       ]
     }
