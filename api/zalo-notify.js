@@ -361,6 +361,8 @@ async function fetchEspnLeagueDay(league, yyyymmdd) {
           timestamp: new Date(dateIso).getTime(),
           home: shortClub(rawHome),
           away: shortClub(rawAway),
+          homeLogo: home.team?.logo || "",
+          awayLogo: away.team?.logo || "",
           homeScore: home.score,
           awayScore: away.score,
           isFinished,
