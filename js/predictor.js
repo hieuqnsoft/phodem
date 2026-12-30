@@ -537,7 +537,7 @@ window.WH_PREDICTOR = (() => {
       isLiveBookmaker: !!bookmakerOdds?.isLiveBookmaker,
       provider: bookmakerOdds?.isLiveBookmaker
         ? `${bookmakerOdds.provider} • Kèo Châu Á`
-        : "SoccerData AI",
+        : "Vịt Misu",
       homeSpread: effectiveHomeSpread,
       awaySpread: effectiveAwaySpread,
       homeSpreadLabel: formatSignedAsianLine(effectiveHomeSpread),

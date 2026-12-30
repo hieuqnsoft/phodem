@@ -319,7 +319,7 @@ window.WH_APP = (() => {
       let list = state.matchesByDate.get(targetDate);
       if (!list || force) {
         showLoading(
-          "Đang đồng bộ lịch thi đấu & dự đoán AI...",
+          "Đang đồng bộ lịch thi đấu & Dự đoán Vịt Misu...",
           "Ưu tiên Ngoại Hạng Anh, Cúp C1, La Liga, Serie A, V.League 1",
           "matches"
         );
@@ -410,7 +410,7 @@ window.WH_APP = (() => {
 
     if (state.view === "ai") {
       showLoading(
-        "Đang chạy mô hình AI Dixon-Coles xG cho các giải ưu tiên...",
+        "Đang chạy mô hình Dự đoán Vịt Misu cho các giải ưu tiên...",
         "Tổng hợp dữ liệu xG, BXH, sân nhà/khách và tỷ lệ nhà cái cho 4 ngày tới",
         "ai"
       );
@@ -763,7 +763,7 @@ window.WH_APP = (() => {
 
   function renderModalTabs() {
     const tabs = [
-      { id: "ai", icon: "sparkles", label: "Dự đoán AI" },
+      { id: "ai", icon: "sparkles", label: "Dự đoán Vịt Misu" },
       { id: "odds", icon: "odds", label: "Kèo Cả Trận & Tài Xỉu" },
       { id: "stats", icon: "chart", label: "Thống kê" },
       { id: "timeline", icon: "clock", label: "Diễn biến" },

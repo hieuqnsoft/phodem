@@ -317,7 +317,7 @@ window.WH_RENDER = (() => {
 
     const o = pred?.displayOdds || {
       isLiveBookmaker: false,
-      provider: "SoccerData AI",
+      provider: "Vịt Misu",
       homeSpreadLabel: "0",
       awaySpreadLabel: "0",
       homeSpreadOdd: "-",
@@ -338,9 +338,9 @@ window.WH_RENDER = (() => {
     }
 
     const aiQuickHtml = pred
-      ? `<button type="button" class="ai-quick-pill" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')" title="Xem phân tích dự đoán AI chi tiết">
+      ? `<button type="button" class="ai-quick-pill" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')" title="Xem phân tích Dự đoán Vịt Misu chi tiết">
            ${icon("sparkles", 12)}
-           <span>AI: ${esc(pred.pickSide === "home" ? pred.homeName : pred.pickSide === "away" ? pred.awayName : "Hòa")} ${pred.confidencePct}% · ${esc(pred.bestScore)}</span>
+           <span>Vịt Misu: ${esc(pred.pickSide === "home" ? pred.homeName : pred.pickSide === "away" ? pred.awayName : "Hòa")} ${pred.confidencePct}% · ${esc(pred.bestScore)}</span>
          </button>`
       : "";
 
@@ -456,7 +456,7 @@ window.WH_RENDER = (() => {
           <div class="sb-actions">
             <button type="button" class="action-link accent" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'ai')">
               ${icon("sparkles", 13)}
-              <span>Dự đoán AI</span>
+              <span>Dự đoán Vịt Misu</span>
             </button>
             <span class="action-sep" aria-hidden="true">·</span>
             <button type="button" class="action-link" onclick="window.WH_APP.openMatchModal('${esc(match.id)}', 'stats')">
@@ -686,7 +686,7 @@ window.WH_RENDER = (() => {
           <div class="state-icon-circle">${icon("calendar", 22)}</div>
           <h3 class="state-title">Không có trận đấu nào trong ngày này</h3>
           <p class="state-desc">
-            Hãy chuyển sang ngày tiếp theo trên lịch hoặc mở tab <strong>Dự Đoán AI</strong> để xem toàn bộ lịch sắp tới và giả lập bất kỳ cặp đấu nào.
+            Hãy chuyển sang ngày tiếp theo trên lịch hoặc mở tab <strong>Dự đoán Vịt Misu</strong> để xem toàn bộ lịch sắp tới và giả lập bất kỳ cặp đấu nào.
           </p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px">
             <button type="button" class="btn-primary" onclick="window.WH_APP.shiftSelectedDate(1)">
@@ -695,7 +695,7 @@ window.WH_RENDER = (() => {
             </button>
             <button type="button" class="btn-secondary" onclick="window.WH_APP.switchView('ai')">
               ${icon("sparkles", 14)}
-              <span>Mở Dự Đoán AI</span>
+              <span>Mở Dự đoán Vịt Misu</span>
             </button>
           </div>
         </div>
@@ -741,7 +741,7 @@ window.WH_RENDER = (() => {
                 <h2 class="section-title">${upcomingHeading}</h2>
                 <span class="count-badge">${upcoming.length} trận</span>
               </div>
-              <span class="section-hint">Chạm ô kèo để xem đủ mốc · Chấm xanh = AI ưu tiên</span>
+              <span class="section-hint">Chạm ô kèo để xem đủ mốc · Chấm xanh = Vịt Misu ưu tiên</span>
             </div>
             ${renderLeagueMatchGroups(upcoming, predictionsMap, true)}
           </div>`
@@ -776,7 +776,7 @@ window.WH_RENDER = (() => {
         <div class="ai-pred-head">
           <span>
             ${meta?.leagueFlag ? `${meta.leagueFlag} ` : ""}
-            <strong style="color:var(--ink-primary)">${esc(meta?.leagueName || pred.leagueName || "Giả lập AI")}</strong>
+            <strong style="color:var(--ink-primary)">${esc(meta?.leagueName || pred.leagueName || "Giả lập Vịt Misu")}</strong>
             ${time ? ` · <span class="mono">${esc(date)} ${esc(time)}</span>` : ""}
           </span>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -796,7 +796,7 @@ window.WH_RENDER = (() => {
 
           <div class="ai-score-box">
             <div class="score-pill finished" style="padding:4px 13px;font-size:0.92rem">${esc(pred.bestScore)}</div>
-            <div class="ai-score-caption">Tỷ số AI</div>
+            <div class="ai-score-caption">Tỷ số Vịt Misu</div>
           </div>
 
           <div class="ai-team-col away">
@@ -887,7 +887,7 @@ window.WH_RENDER = (() => {
         <div class="ai-sim-header">
           <div class="ai-sim-icon-badge">${icon("sparkles", 18)}</div>
           <div>
-            <h2 class="table-title">Giả Lập &amp; Dự Đoán Kết Quả Bằng AI (Dixon-Coles xG)</h2>
+            <h2 class="table-title">Giả Lập &amp; Dự đoán Vịt Misu (Dixon-Coles xG)</h2>
             <p class="table-sub">
               Kết hợp dữ liệu thật mùa 2026/27: Expected Goals (xG/xGA), phân tách Sân nhà/Sân khách, phong độ 5 trận gần nhất và tỷ lệ nhà cái.
             </p>
@@ -961,7 +961,7 @@ window.WH_RENDER = (() => {
         <div class="section-header">
           <div class="section-title-group">
             <span class="section-dot"></span>
-            <h2 class="section-title">Dự Đoán AI Các Trận Sắp Diễn Ra</h2>
+            <h2 class="section-title">Dự đoán Vịt Misu Các Trận Sắp Diễn Ra</h2>
             <span class="count-badge">${list.length} trận</span>
           </div>
           <span class="section-hint">Sắp xếp theo giải ưu tiên &amp; độ tin cậy mô hình</span>
@@ -986,7 +986,7 @@ window.WH_RENDER = (() => {
             : `<div class="state-card">
                  <div class="state-icon-circle">${icon("sparkles", 22)}</div>
                  <h3 class="state-title">Chưa có trận sắp đá cho bộ lọc này trong 3 ngày tới</h3>
-                 <p class="state-desc">Bạn vẫn có thể dùng công cụ <strong>Giả lập AI</strong> ở ngay phía trên để dự đoán bất kỳ cặp đấu nào trong mùa giải.</p>
+                 <p class="state-desc">Bạn vẫn có thể dùng công cụ <strong>Giả lập Vịt Misu</strong> ở ngay phía trên để dự đoán bất kỳ cặp đấu nào trong mùa giải.</p>
                </div>`
         }
       </div>
@@ -1764,7 +1764,7 @@ window.WH_RENDER = (() => {
   function renderMatchModalBody(match, detail, pred, activeTab) {
     if (activeTab === "ai") {
       if (!pred) {
-        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Đang tính toán mô hình dự đoán AI...</p>`;
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0">Đang tính toán Dự đoán Vịt Misu...</p>`;
       }
       return renderAiPredictionCard(pred, {
         leagueName: match.leagueName,
@@ -1814,7 +1814,7 @@ window.WH_RENDER = (() => {
             <div class="kpi-card">
               <div class="kpi-label">Nguồn kèo</div>
               <div class="kpi-value" style="font-size:1rem">${esc(o.provider)}</div>
-              <div class="kpi-sub">${o.isLiveBookmaker ? "Kèo trực tiếp nhà cái" : "Kèo tham chiếu mô hình AI"}</div>
+              <div class="kpi-sub">${o.isLiveBookmaker ? "Kèo trực tiếp nhà cái" : "Kèo tham chiếu Vịt Misu"}</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Kèo Cả Trận (Chấp)</div>
@@ -1835,16 +1835,16 @@ window.WH_RENDER = (() => {
 
           <div class="table-card">
             <div class="table-head-bar">
-              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Kèo Cả Trận (Asian Handicap) &amp; Xác Suất AI</h4>
+              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Kèo Cả Trận (Asian Handicap) &amp; Xác Suất Vịt Misu</h4>
             </div>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Chấp (${esc(match.home.shortName)})</th>
-                    <th>Tỷ lệ Chủ (XS AI)</th>
+                    <th>Tỷ lệ Chủ (XS Vịt Misu)</th>
                     <th>Chấp (${esc(match.away.shortName)})</th>
-                    <th>Tỷ lệ Khách (XS AI)</th>
+                    <th>Tỷ lệ Khách (XS Vịt Misu)</th>
                   </tr>
                 </thead>
                 <tbody>${ahRows}</tbody>
@@ -1854,15 +1854,15 @@ window.WH_RENDER = (() => {
 
           <div class="table-card">
             <div class="table-head-bar">
-              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Tài / Xỉu (Over / Under) &amp; Xác Suất AI</h4>
+              <h4 class="table-title" style="font-size:0.9rem">Các Mốc Tài / Xỉu (Over / Under) &amp; Xác Suất Vịt Misu</h4>
             </div>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Mốc bàn thắng</th>
-                    <th>Cửa Tài (XS AI)</th>
-                    <th>Cửa Xỉu (XS AI)</th>
+                    <th>Cửa Tài (XS Vịt Misu)</th>
+                    <th>Cửa Xỉu (XS Vịt Misu)</th>
                   </tr>
                 </thead>
                 <tbody>${ouRows}</tbody>
@@ -1884,7 +1884,7 @@ window.WH_RENDER = (() => {
 
     if (activeTab === "stats") {
       if (!detail.stats || detail.stats.length === 0) {
-        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0;line-height:1.6">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa bắt đầu hoặc giải chưa cung cấp boxscore). Hãy chuyển sang tab <strong>Dự đoán AI</strong> hoặc <strong>Kèo Cả Trận &amp; Tài Xỉu</strong> để xem phân tích trước trận.</p>`;
+        return `<p style="text-align:center;color:var(--ink-muted);padding:24px 0;line-height:1.6">Chưa có thông số boxscore chi tiết cho trận đấu này (trận chưa bắt đầu hoặc giải chưa cung cấp boxscore). Hãy chuyển sang tab <strong>Dự đoán Vịt Misu</strong> hoặc <strong>Kèo Cả Trận &amp; Tài Xỉu</strong> để xem phân tích trước trận.</p>`;
       }
       return detail.stats
         .map((st) => {
