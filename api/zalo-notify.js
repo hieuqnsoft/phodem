@@ -6,18 +6,18 @@
  *   POST https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage (text fallback)
  *   (Also supports Zalo OA v3 API https://openapi.zalo.me/v3.0/oa/message/cs when apiMode === "oa")
  *
- * Automated Schedule (vercel.json):
- *   "0 23 * * *" UTC === 06:00 AM Asia/Ho_Chi_Minh (UTC+7) every day (skips if 0 matches).
+ * Automated Schedule (.github/workflows/zalo-daily-notify.yml):
+ *   "45 22 * * *" UTC === 05:45 AM Asia/Ho_Chi_Minh (UTC+7) every day (skips if 0 matches).
  *
  * Environment Variables (set in Vercel Project Settings -> Environment Variables):
  *   ZALO_BOT_TOKEN   - Bot token from Zalo Bot Creator (or OA access token if ZALO_API_MODE=oa)
  *   ZALO_CHAT_ID     - Recipient chat_id / group chat_id (comma-separated for multiple chats)
- *   ZALO_TARGET_DAY  - "auto" (default: today; includes tomorrow when today only has finished results or 0 matches)
+ *   ZALO_TARGET_DAY  - "auto" (default: yesterday evening + today results & upcoming schedule)
  *                      | "today" | "tomorrow" | "both"
  *   ZALO_SEND_MODE   - "image" (default: PNG card via sendPhoto) | "text" (compact markdown via sendMessage)
  *   ZALO_API_MODE    - "bot" (default, bot-api.zaloplatforms.com) | "oa" (openapi.zalo.me v3)
  *   ZALO_SKIP_EMPTY  - "1" (default: skip cron send if 0 matches) | "0" (force send even if empty)
- *   CRON_SECRET      - Optional Vercel Cron bearer secret
+ *   CRON_SECRET      - Optional bearer secret
  */
 import { renderDigestPng } from "./_lib/zalo-card.js";
 
@@ -617,7 +617,7 @@ async function buildDailyDigest(dayMode = "auto", baseDateOverride = "") {
       });
     }
   } else {
-    // Smart "auto" mode (designed for 06:00 AM VN daily digest):
+    // Smart "auto" mode (designed for 05:45 AM VN daily digest):
     // 1. Always include finished results from yesterday afternoon/evening (>=12:00 VN) + early this morning.
     // 2. Include today's upcoming matches (plus tonight's late-night / early-tomorrow <12:00 VN matches if any).
     // 3. If today has no upcoming matches and tomorrow has matches, include tomorrow's schedule.
@@ -895,8 +895,9 @@ export default async function handler(req, res) {
     const vnNow = new Date(now.getTime() + VN_OFFSET_MS);
     return res.status(200).json({
       ok: true,
-      cronScheduleUtc: "0 23 * * *",
-      cronScheduleVn: "06:00 hàng ngày (Asia/Ho_Chi_Minh)",
+      cronScheduleUtc: "45 22 * * *",
+      cronScheduleVn: "05:45 hàng ngày (Asia/Ho_Chi_Minh)",
+      cronProvider: "GitHub Actions",
       serverTimeVn: `${getVietnamDateStr(0)} ${String(vnNow.getUTCHours()).padStart(2, "0")}:${String(vnNow.getUTCMinutes()).padStart(2, "0")} VN`,
       skipWhenEmpty: String(process.env.ZALO_SKIP_EMPTY ?? "1") !== "0",
       configured: Boolean(process.env.ZALO_BOT_TOKEN && process.env.ZALO_CHAT_ID),
@@ -1002,7 +1003,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: `Unsupported action: ${action}` });
   }
 
-  // 4. GET Cron execution (triggered daily at 23:00 UTC === 06:00 VN by Vercel Cron)
+  // 4. GET Cron execution (triggered daily at 22:45 UTC === 05:45 VN by GitHub Actions)
   if (method === "GET") {
     const cronSecret = process.env.CRON_SECRET;
     if (cronSecret) {

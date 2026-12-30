@@ -1,6 +1,9 @@
-name: Zalo Bot Daily Match Schedule (06:00 VN)
+name: Zalo Bot Daily Match Schedule (05:45 VN)
 
 on:
+  schedule:
+    # 22:45 UTC === 05:45 AM Asia/Ho_Chi_Minh (UTC+7) every day
+    - cron: "45 22 * * *"
   workflow_dispatch:
     inputs:
       day_mode:
@@ -23,23 +26,27 @@ jobs:
   send-zalo-schedule:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Run Zalo Bot Notifier
+      - name: Trigger Vercel Zalo Bot Notifier (05:45 VN)
         env:
-          ZALO_BOT_TOKEN: ${{ secrets.ZALO_BOT_TOKEN }}
-          ZALO_CHAT_ID: ${{ secrets.ZALO_CHAT_ID }}
+          APP_URL: ${{ vars.APP_URL || 'https://williamhieu.vercel.app' }}
           ZALO_TARGET_DAY: ${{ inputs.day_mode || vars.ZALO_TARGET_DAY || 'auto' }}
-          ZALO_API_MODE: ${{ vars.ZALO_API_MODE || 'bot' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ "${{ inputs.preview_only }}" = "true" ]; then
-            node scripts/zalo-notify-cli.mjs --preview --day "$ZALO_TARGET_DAY"
+            URL="${APP_URL%/}/api/zalo-notify?preview=1&day=${ZALO_TARGET_DAY}"
           else
-            node scripts/zalo-notify-cli.mjs --day "$ZALO_TARGET_DAY"
+            URL="${APP_URL%/}/api/zalo-notify?day=${ZALO_TARGET_DAY}"
+          fi
+
+          AUTH_ARGS=()
+          if [ -n "$CRON_SECRET" ]; then
+            AUTH_ARGS=(-H "Authorization: Bearer ${CRON_SECRET}")
+          fi
+
+          RESP=$(curl -sS --retry 2 --retry-delay 5 --max-time 35 "${AUTH_ARGS[@]}" "$URL")
+          echo "$RESP" | jq .
+          OK=$(echo "$RESP" | jq -r '.ok // false')
+          if [ "$OK" != "true" ]; then
+            echo "Zalo notification failed!" >&2
+            exit 1
           fi

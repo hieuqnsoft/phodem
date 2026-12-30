@@ -68,7 +68,7 @@
             type="button"
             class="btn-secondary btn-zalo-trigger"
             onclick="window.WH_APP.openZaloModal()"
-            title="Cấu hình & gửi thông báo lịch thi đấu tự động lúc 06:00 sáng qua Bot Zalo"
+            title="Cấu hình & gửi thông báo lịch thi đấu tự động lúc 05:45 sáng qua Bot Zalo"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -219,13 +219,13 @@
       </div>
     </div>
 
-    <!-- Zalo Bot Daily Notification Modal (06:00 AM VN Auto Digest) -->
+    <!-- Zalo Bot Daily Notification Modal (05:45 AM VN Auto Digest) -->
     <div id="zalo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="zalo-modal-title">
       <div class="modal-panel" style="max-width:640px">
         <div class="modal-header">
           <div class="modal-header-text">
-            <div id="zalo-modal-title" class="modal-league-title">Thông Báo Lịch Thi Đấu Tự Động — Bot Zalo (06:00 Sáng)</div>
-            <div class="modal-league-sub">Chỉ thông báo: Ngoại Hạng Anh + Barca, Real Madrid, Como, Lazio, Inter Milan, AC Milan · 06:00 giờ VN (chỉ gửi khi có lịch hoặc kết quả)</div>
+            <div id="zalo-modal-title" class="modal-league-title">Thông Báo Lịch Thi Đấu Tự Động — Bot Zalo (05:45 Sáng)</div>
+            <div class="modal-league-sub">Chỉ thông báo: Ngoại Hạng Anh + Barca, Real Madrid, Como, Lazio, Inter Milan, AC Milan · 05:45 giờ VN (chỉ gửi khi có lịch hoặc kết quả)</div>
           </div>
           <button id="zalo-modal-close-btn" type="button" class="modal-close" aria-label="Đóng cài đặt Bot Zalo" onclick="window.WH_APP.closeZaloModal()">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -237,7 +237,7 @@
 
         <div class="modal-body zalo-modal-body">
           <div id="zalo-server-status" class="alert-banner info">
-            <span>Đang kiểm tra trạng thái Cron 06:00 sáng trên server...</span>
+            <span>Đang kiểm tra trạng thái lịch tự động 05:45 sáng trên server...</span>
           </div>
 
           <div class="zalo-form-grid">
@@ -266,10 +266,10 @@
             </div>
 
             <div class="ai-field">
-              <label for="zalo-day-mode">Lịch thi đấu sẽ gửi lúc 06:00 sáng</label>
+              <label for="zalo-day-mode">Lịch thi đấu sẽ gửi lúc 05:45 sáng</label>
               <select id="zalo-day-mode" class="ai-select" onchange="window.WH_APP.saveZaloDraft(); window.WH_APP.previewZaloDigest()">
-                <option value="auto">Tự động thông minh (Hôm nay + kèm Ngày mai nếu có)</option>
-                <option value="today">Lịch thi đấu Hôm nay (giờ VN)</option>
+                <option value="auto">Tự động thông minh (Kết quả tối qua &amp; sáng nay + Lịch sắp tới)</option>
+                <option value="today">Kết quả &amp; Lịch thi đấu Hôm nay (giờ VN)</option>
                 <option value="tomorrow">Lịch thi đấu Ngày mai (giờ VN)</option>
                 <option value="both">Gửi cả Hôm nay &amp; Ngày mai</option>
               </select>
@@ -321,11 +321,11 @@
           </div>
 
           <div class="zalo-guide-box">
-            <div class="zalo-guide-title">Kích hoạt chạy tự động mỗi ngày lúc 06:00 sáng (Vercel Cron)</div>
+            <div class="zalo-guide-title">Lịch chạy tự động mỗi ngày lúc 05:45 sáng (GitHub Actions)</div>
             <ol class="zalo-guide-list">
-              <li>Mở dự án trên <strong>Vercel → Settings → Environment Variables</strong>.</li>
-              <li>Thêm biến: <code>ZALO_BOT_TOKEN</code>, <code>ZALO_CHAT_ID</code> (tuỳ chọn <code>ZALO_TARGET_DAY</code> = <code>auto</code> và <code>ZALO_SEND_MODE</code> = <code>image</code> hoặc <code>text</code>).</li>
-              <li>Redeploy 1 lần — Vercel Cron (<code>0 23 * * *</code> UTC = <strong>06:00 sáng giờ VN</strong>) sẽ tự động tạo ảnh PNG và gửi qua Bot Zalo mỗi sáng khi có lịch thi đấu hoặc kết quả.</li>
+              <li>Cấu hình <code>ZALO_BOT_TOKEN</code>, <code>ZALO_CHAT_ID</code> trong <strong>Vercel → Settings → Environment Variables</strong> (tuỳ chọn <code>ZALO_TARGET_DAY</code> = <code>auto</code>, <code>ZALO_SEND_MODE</code> = <code>image</code>).</li>
+              <li>Workflow <strong>GitHub Actions</strong> (<code>45 22 * * *</code> UTC = <strong>05:45 sáng giờ VN</strong>) tự động gọi <code>/api/zalo-notify</code> mỗi sáng, kèm tự retry và lưu lịch sử chạy.</li>
+              <li>Chỉ gửi ảnh PNG khi có kết quả tối qua/rạng sáng nay hoặc lịch thi đấu sắp tới.</li>
             </ol>
           </div>
         </div>
@@ -410,6 +410,6 @@
     <script src="js/soccerdata.js?v=20261230b"></script>
     <script src="js/predictor.js?v=20261230b"></script>
     <script src="js/render.js?v=20261230b"></script>
-    <script src="js/app.js?v=20261230e"></script>
+    <script src="js/app.js?v=20261231a"></script>
   </body>
 </html>

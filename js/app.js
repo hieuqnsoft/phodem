@@ -804,7 +804,7 @@ window.WH_APP = (() => {
   }
 
   // =========================================================================
-  // ZALO BOT DAILY NOTIFICATION MODAL (06:00 AM VN AUTO CRON + TEST)
+  // ZALO BOT DAILY NOTIFICATION MODAL (05:45 AM VN AUTO CRON + TEST)
   // =========================================================================
   const ZALO_STORAGE_KEY = "wh_zalo_bot_cfg_v1";
 
@@ -852,10 +852,10 @@ window.WH_APP = (() => {
       const fmtLabel = data?.defaultSendMode === "text" ? "Văn bản" : "Hình ảnh PNG";
       if (data?.configured) {
         statusBox.className = "alert-banner info";
-        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Cron 06:00 sáng (VN) đã sẵn sàng:</strong> Tự động gửi dạng <strong>${R.esc(fmtLabel)}</strong> mỗi sáng khi có lịch hoặc kết quả (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
+        statusBox.innerHTML = `${R.icon("check", 16)}<span><strong>Lịch tự động 05:45 sáng (VN) đã sẵn sàng:</strong> Tự động gửi dạng <strong>${R.esc(fmtLabel)}</strong> mỗi sáng khi có lịch hoặc kết quả (chế độ: <strong>${R.esc(data.defaultDayMode)}</strong>).</span>`;
       } else {
         statusBox.className = "alert-banner warning";
-        statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 06:00 sáng (VN) đã tạo trên Vercel Cron (chỉ gửi khi có lịch hoặc kết quả).</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
+        statusBox.innerHTML = `${R.icon("info", 16)}<span><strong>Lịch tự động 05:45 sáng (VN) đã bật qua GitHub Actions (chỉ gửi khi có lịch hoặc kết quả).</strong> Bạn có thể nhập Bot Token &amp; Chat ID bên dưới để test ngay, sau đó thêm vào biến môi trường Vercel để chạy tự động mỗi sáng.</span>`;
       }
     } catch (_) {
       statusBox.className = "alert-banner warning";
