@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Trigger Vercel Zalo Bot Notifier (05:45 VN)
         env:
-          APP_URL: ${{ vars.APP_URL || 'https://williamhieu.vercel.app' }}
+          APP_URL: ${{ vars.APP_URL || 'https://phodem.vercel.app' }}
           ZALO_TARGET_DAY: ${{ inputs.day_mode || vars.ZALO_TARGET_DAY || 'auto' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |

@@ -1,5 +1,5 @@
 /**
- * UI Renderers for WILLIAM HIEU SoccerData Platform (UI/UX Pro Max).
+ * UI Renderers for FC Phố Đêm SoccerData Platform (UI/UX Pro Max).
  * Features:
  *  - Consistent Lucide SVG Iconography (zero raw emojis in UI chrome)
  *  - Clean 2-column Fixtures Odds Matrix (Kèo cả trận & Tài / Xỉu)

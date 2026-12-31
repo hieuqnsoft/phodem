@@ -1,5 +1,5 @@
 /**
- * Main Application State & Interaction Controller for WILLIAM HIEU.
+ * Main Application State & Interaction Controller for FC Phố Đêm.
  */
 window.WH_APP = (() => {
   const {
